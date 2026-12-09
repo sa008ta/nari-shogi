@@ -1,0 +1,1585 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>能力開花！成り将棋</title>
+<meta name="description" content="5×6の小さな盤で戦う将棋。成ると駒が特殊能力を持つ。ビームと爆破で王を取れ。">
+<meta property="og:title" content="能力開花！成り将棋">
+<meta property="og:description" content="成ると特殊能力。ビームと爆破の5×6将棋。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sa008ta.github.io/nari-shogi/">
+<meta property="og:image" content="https://sa008ta.github.io/nari-shogi/cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="能力開花！成り将棋">
+<meta name="twitter:description" content="成ると特殊能力。ビームと爆破の5×6将棋。">
+<meta name="twitter:image" content="https://sa008ta.github.io/nari-shogi/cover.png">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  input, textarea { user-select:text; -webkit-user-select:text; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#1d130a; font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif; touch-action:none; overscroll-behavior:none; }
+  #gl { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #hudTop { position:fixed; top:calc(6px + env(safe-area-inset-top)); left:0; right:0; z-index:5; display:flex; flex-direction:column; align-items:center; gap:4px; pointer-events:none; }
+  .pill { background:rgba(20,12,6,.8); color:#fff; border-radius:999px; padding:5px 14px; font-size:14px; font-weight:800; white-space:nowrap; }
+  .pill .y { color:#ffd94d; }
+  #ability { position:fixed; left:0; right:0; bottom:calc(64px + env(safe-area-inset-bottom)); z-index:5; text-align:center; pointer-events:none; }
+  #ability span { display:inline-block; background:rgba(120,20,10,.85); color:#fff; border-radius:10px; padding:5px 12px; font-size:13.5px; font-weight:800; max-width:92vw; }
+  #oute { position:fixed; top:34%; right:0; z-index:11; pointer-events:none; font-family:"Hiragino Mincho ProN","Yu Mincho",serif; font-size:56px; font-weight:900; color:#fff; letter-spacing:.06em; padding:10px 26px 10px 34px; background:linear-gradient(90deg, rgba(192,39,12,0), rgba(192,39,12,.92) 30%, rgba(160,22,6,.95)); border-radius:14px 0 0 14px; text-shadow:0 3px 0 rgba(0,0,0,.35), 0 0 22px rgba(255,80,40,.55); transform:translateX(115%); opacity:0; white-space:nowrap; }
+  #oute::before, #oute::after { content:""; position:absolute; right:100%; height:5px; border-radius:3px; background:linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.75)); }
+  #oute::before { top:30%; width:64px; margin-right:10px; }
+  #oute::after { top:62%; width:42px; margin-right:16px; }
+  #oute.enemy { background:linear-gradient(90deg, rgba(20,40,90,0), rgba(24,54,120,.93) 30%, rgba(12,28,66,.96)); text-shadow:0 3px 0 rgba(0,0,0,.4), 0 0 22px rgba(90,150,255,.6); }
+  #oute.show { animation:outeBlow 1.7s cubic-bezier(.16,.84,.3,1) forwards; }
+  @keyframes outeBlow { 0% { transform:translateX(115%); opacity:0; } 10% { opacity:1; } 16% { transform:translateX(-4%); opacity:1; } 22% { transform:translateX(0); } 78% { transform:translateX(0); opacity:1; } 100% { transform:translateX(115%); opacity:0; } }
+  #ability:empty { display:none; }
+  .handbar { position:fixed; left:0; right:0; z-index:6; display:flex; gap:6px; justify-content:center; align-items:center; min-height:40px; padding:2px 8px; }
+  #handCpu { top:calc(44px + env(safe-area-inset-top)); pointer-events:none; }
+  #handPlayer { bottom:calc(6px + env(safe-area-inset-bottom)); }
+  .chip { background:linear-gradient(#f3d9a4,#dfba77); color:#2a1a08; border:2px solid #8a6a34; border-radius:9px; padding:6px 10px; font-size:16px; font-weight:900; font-family:"Hiragino Mincho ProN",serif; }
+  button.chip { cursor:pointer; }
+
+  button.chip.sel { border-color:#e33; background:linear-gradient(#ffe9b0,#ffd94d); box-shadow:0 0 0 3px rgba(255,60,40,.5); }
+  .handlabel { color:#e8cf9f; font-size:12px; font-weight:800; text-shadow:0 1px 2px #000; }
+  .sidetag { position:fixed; left:10px; z-index:5; background:rgba(20,12,6,.88); color:#ffd94d; border:1.5px solid rgba(255,217,77,.6); border-radius:8px; padding:3px 10px; font-size:15px; font-weight:900; pointer-events:none; }
+  #tag2p { top:112px; }
+  #tag1p { bottom:118px; }
+  .overlay { position:fixed; inset:0; z-index:10; display:none; flex-direction:column; align-items:center; justify-content:center; gap:18px; background:rgba(15,8,3,.72); color:#fff; text-align:center; padding:20px; }
+  .overlay.on { display:flex; }
+  .ttl { font-size:40px; font-weight:900; letter-spacing:.04em; text-shadow:0 3px 0 rgba(0,0,0,.4); }
+  .sub { font-size:16px; font-weight:700; opacity:.92; line-height:1.7; }
+  .bigbtn { background:linear-gradient(#ffd94d,#f0a832); color:#3a2205; border:none; border-radius:999px; padding:15px 42px; font-size:20px; font-weight:900; font-family:inherit; box-shadow:0 4px 0 #9a6414; cursor:pointer; }
+  .bigbtn.sub2 { background:rgba(20,12,6,.85); color:#ffd94d; border:2px solid rgba(255,217,77,.55); box-shadow:0 4px 0 rgba(0,0,0,.5); font-size:18px; padding:12px 36px; }
+  .diffrow { display:flex; gap:8px; }
+  .diff { background:rgba(20,12,6,.85); color:#e8cf9f; border:1px solid rgba(255,217,77,.35); border-radius:999px; padding:9px 20px; font-size:16px; font-weight:800; font-family:inherit; cursor:pointer; }
+  .diff:active { background:linear-gradient(#ffd94d,#f0a832); color:#3a2205; border-color:#ffd94d; }
+  .bigbtn:active { transform:translateY(3px); box-shadow:0 1px 0 #9a6414; }
+  .bigbtn.red { background:linear-gradient(#ff7a5c,#e33d1e); color:#fff; box-shadow:0 4px 0 #8f1f0c; }
+  .rowbtns { display:flex; gap:14px; }
+  #furi { display:flex; gap:8px; perspective:600px; }
+  .tile { width:52px; height:62px; position:relative; transform-style:preserve-3d; }
+  .tile .face { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:linear-gradient(#f6e0ac,#e2bd76); border:2px solid #8a6a34; border-radius:6px; font-family:"Hiragino Mincho ProN",serif; font-size:30px; font-weight:900; color:#2a1a08; backface-visibility:hidden; clip-path:polygon(50% 0,100% 22%,100% 100%,0 100%,0 22%); }
+  .tile .face.to { color:#c0270c; transform:rotateY(180deg); }
+  .tile.flip { animation:tileflip .55s ease-in-out 3; }
+  @keyframes tileflip { 0%{transform:rotateY(0)} 100%{transform:rotateY(360deg)} }
+  #resultTxt { font-size:54px; font-weight:900; }
+  #titleBtn { position:fixed; top:calc(6px + env(safe-area-inset-top)); left:8px; z-index:9; background:rgba(20,12,6,.85); color:#ffd94d; border:1px solid rgba(255,217,77,.45); border-radius:999px; padding:6px 13px; font-size:13px; font-weight:800; font-family:inherit; cursor:pointer; }
+  #titleBtn:active { background:rgba(60,38,10,.9); }
+  #abilityBtn { position:fixed; top:calc(6px + env(safe-area-inset-top)); right:8px; z-index:12; background:rgba(20,12,6,.85); color:#ffd94d; border:1px solid rgba(255,217,77,.45); border-radius:999px; padding:6px 13px; font-size:13px; font-weight:800; font-family:inherit; cursor:pointer; }
+  #abilityBtn:active { background:rgba(60,38,10,.9); }
+  #abilityPanel { position:fixed; top:calc(46px + env(safe-area-inset-top)); right:8px; z-index:12; width:min(46vw,330px); min-width:208px; background:rgba(18,10,4,.93); border:1px solid rgba(255,217,77,.28); border-radius:12px; padding:8px 9px 9px; color:#f5e8cf; display:none; box-shadow:0 6px 18px rgba(0,0,0,.55); }
+  #abilityPanel.on { display:block; }
+  #abilityPanel .pttl { font-size:12.5px; font-weight:900; color:#ffd94d; margin-bottom:5px; letter-spacing:.05em; }
+  #abilityPanel table { width:100%; border-collapse:collapse; font-size:11px; line-height:1.4; }
+  #abilityPanel th { color:#ffd94d; font-weight:800; text-align:left; padding:2px 3px; border-bottom:1px solid rgba(255,217,77,.3); white-space:nowrap; }
+  #abilityPanel td { padding:3px; border-bottom:1px solid rgba(255,255,255,.07); vertical-align:top; }
+  #abilityPanel tr:last-child td { border-bottom:none; }
+  #abilityPanel td.k { font-family:"Hiragino Mincho ProN",serif; font-weight:900; color:#fff; white-space:nowrap; }
+  #abilityPanel td.n { font-weight:800; color:#ffe9b0; white-space:nowrap; }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hudTop">
+  <div class="pill" id="turnPill">能力開花！成り将棋</div>
+</div>
+<button id="titleBtn">タイトルへ</button>
+<button id="abilityBtn">能力表</button>
+<div id="abilityPanel">
+  <div class="pttl">特殊能力表（成った駒）</div>
+  <table>
+    <tr><th>駒</th><th>能力</th><th>効果</th></tr>
+    <tr><td class="k">と</td><td class="n">ビーム歩</td><td>動けない。8方向ビームで当たった駒を破壊＋穴</td></tr>
+    <tr><td class="k">成香</td><td class="n">爆風香</td><td>金の動き。成った瞬間、周囲1マスを吹っ飛ばす</td></tr>
+    <tr><td class="k">成桂</td><td class="n">全跳桂</td><td>全方向へ桂跳び</td></tr>
+    <tr><td class="k">成銀</td><td class="n">消し炭銀</td><td>金の動き。駒を取ると周囲1マスを爆破</td></tr>
+    <tr><td class="k">成金</td><td class="n">消し炭金</td><td>銀の動き。駒を取ると周囲1マスを爆破</td></tr>
+    <tr><td class="k">成角</td><td class="n">跳び角</td><td>斜めは駒を飛び越えられる（越えたら取れない）＋縦横1マス</td></tr>
+    <tr><td class="k">成飛</td><td class="n">跳び飛</td><td>縦横は駒を飛び越えられる（越えたら取れない）＋斜め1マス</td></tr>
+    <tr><td class="k">成王</td><td class="n">転移王</td><td>空きマスへ自由に移動。元のマスは穴になる</td></tr>
+  </table>
+</div>
+<div class="handbar" id="handCpu"><span class="handlabel" id="cpuHandLabel">相手の持ち駒</span><span id="cpuChips"></span></div>
+<div id="ability"></div>
+<div id="oute">王手！</div>
+<div class="handbar" id="handPlayer"><span class="handlabel" id="playerHandLabel">持ち駒</span><span id="playerChips"></span></div>
+<div class="sidetag" id="tag2p" style="display:none">2P</div>
+<div class="sidetag" id="tag1p" style="display:none">1P</div>
+
+<div class="overlay on" id="titleOv">
+  <div class="ttl">能力開花！<br>成り将棋</div>
+  <div class="sub">成ると駒が特殊能力を持つ将棋。<br>王を取った方が勝ち。</div>
+  <button class="bigbtn" id="startBtn">CPU戦</button>
+  <button class="bigbtn sub2" id="vsBtn">2P戦</button>
+  <div class="diffrow" id="diffRow" style="display:none">
+    <button class="diff" data-d="easy">優しい</button>
+    <button class="diff" data-d="normal">普通</button>
+    <button class="diff" data-d="hard">難しい</button>
+  </div>
+  <button class="diff" id="backBtn" style="display:none">戻る</button>
+</div>
+
+<div class="overlay" id="furiOv">
+  <div class="sub" style="font-size:20px;font-weight:900">振り駒</div>
+  <div id="furi"></div>
+  <div class="sub" id="furiTxt"></div>
+</div>
+
+<div class="overlay" id="promoOv" style="background:rgba(15,8,3,.45)">
+  <div class="rowbtns">
+    <button class="bigbtn red" id="promoYes">成る</button>
+    <button class="bigbtn" id="promoNo">成らない</button>
+  </div>
+</div>
+
+<div class="overlay" id="resultOv">
+  <div id="resultTxt">勝ち</div>
+  <div class="sub" id="resultSub"></div>
+  <button class="bigbtn" id="againBtn">もう一局</button>
+  <button class="bigbtn sub2" id="resultTitleBtn">タイトルへ</button>
+  <button class="bigbtn sub2" id="shareImgBtn">共有</button>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ================= LOGIC START =================
+// Board: x 0..4 (files), y 0..5 (ranks). y=0 player back rank, y=5 CPU back rank.
+// owner 0 = player (bottom, forward +y), 1 = CPU (forward -y).
+const TYPES = ['FU','KY','KEI','GIN','KIN','KAKU','HI','OU'];
+const VAL = {FU:100,KY:300,KEI:320,GIN:450,KIN:550,KAKU:800,HI:900,OU:100000};
+const PROMO_BONUS = {FU:260,KY:200,KEI:200,GIN:160,KIN:180,KAKU:260,HI:260,OU:300};
+const KANJI = {FU:'歩',KY:'香',KEI:'桂',GIN:'銀',KIN:'金',KAKU:'角',HI:'飛',OU:'王'};
+const PROMO_KANJI = {FU:'と',KY:'成香',KEI:'成桂',GIN:'成銀',KIN:'成金',KAKU:'龍馬',HI:'竜王',OU:'成王'};
+const ABILITY = {
+  FU:['ビーム歩','動けない。8方向にビームを撃ち、最初に当たった駒を破壊して穴を開ける'],
+  KY:['爆風香','金の動き。成った瞬間、周囲1マスの駒（王以外）を吹っ飛ばす'],
+  KEI:['全跳桂','全方向へ桂跳びできる'],
+  GIN:['消し炭銀','金の動き。駒を取ると周囲1マスを爆破して消し炭にする'],
+  KIN:['消し炭金','銀の動き。駒を取ると周囲1マスを爆破して消し炭にする'],
+  KAKU:['跳び角','縦横1マス＋斜めは駒を飛び越えて進める（飛び越えた先では取れない）'],
+  HI:['跳び飛','斜め1マス＋縦横は駒を飛び越えて進める（飛び越えた先では取れない）'],
+  OU:['転移王','空きマスへ自由に移動できる。元のマスは穴になる'],
+};
+function inB(x,y){ return x>=0 && x<5 && y>=0 && y<6; }
+function isHole(st,x,y){ return st.holes.indexOf(x+','+y)>=0; }
+function fwd(owner){ return owner===0 ? 1 : -1; }
+function farRank(owner){ return owner===0 ? 5 : 0; }
+function inZone(owner,x,y){ const f=fwd(owner); return f>0 ? y>=3 : y<=2; }
+
+function newState(){
+  const b = Array.from({length:6},()=>Array(5).fill(null));
+  const put=(x,y,t,o)=>{ b[y][x]={t,owner:o,pr:false}; };
+  const rowP=['KEI','KIN','OU','GIN','KY'], rowP2=['FU','KAKU','FU','HI','FU'];
+  for(let x=0;x<5;x++){ put(x,0,rowP[x],0); put(x,1,rowP2[x],0); }
+  const rowC=['KY','GIN','OU','KIN','KEI'], rowC2=['FU','HI','FU','KAKU','FU'];
+  for(let x=0;x<5;x++){ put(x,5,rowC[x],1); put(x,4,rowC2[x],1); }
+  return { board:b, hands:[{},{}], turn:0, winner:null, plies:0, holes:[] };
+}
+function cloneState(st){
+  return { board: st.board.map(r=>r.map(c=>c?{t:c.t,owner:c.owner,pr:c.pr}:null)),
+           hands: [{...st.hands[0]},{...st.hands[1]}], turn:st.turn, winner:st.winner, plies:st.plies, holes:[...st.holes] };
+}
+const KIN_STEPS=[[0,1],[1,1],[-1,1],[1,0],[-1,0],[0,-1]];
+const OU_STEPS=[[0,1],[1,1],[-1,1],[1,0],[-1,0],[0,-1],[1,-1],[-1,-1]];
+const DIAG=[[1,1],[1,-1],[-1,1],[-1,-1]], ORTHO=[[0,1],[0,-1],[1,0],[-1,0]];
+const KEIMA_ALL=[[1,2],[-1,2],[1,-2],[-1,-2],[2,1],[2,-1],[-2,1],[-2,-1]];
+
+// base moves for the piece at (x,y); promote flag left false, expanded later.
+function pieceMoves(st,x,y){
+  const p=st.board[y][x]; if(!p) return [];
+  const o=p.owner, f=fwd(o), out=[];
+  const add=(tx,ty,sweep)=>{ if(inB(tx,ty) && !isHole(st,tx,ty)){ const d=st.board[ty][tx]; if(!d||d.owner!==o) out.push({from:[x,y],to:[tx,ty],type:p.t,promote:false,sweep:sweep||[],drop:null}); } };
+  const steps=(list,rel)=>{ for(const [dx,df] of list){ add(x+dx, y+(rel? df*f : df)); } };
+  const slide=(dirs,rel,sweepMode)=>{
+    for(const [dx,df] of dirs){
+      const sx=dx, sy=rel? df*f : df, between=[];
+      for(let d=1;;d++){
+        const tx=x+sx*d, ty=y+sy*d; if(!inB(tx,ty)) break;
+        if(isHole(st,tx,ty)) break; // hole blocks slides (incl. sweeps) like a wall
+        const c=st.board[ty][tx];
+        if(c && c.owner===o) break;
+        if(sweepMode){ out.push({from:[x,y],to:[tx,ty],type:p.t,promote:false,sweep:between.slice(),drop:null}); if(c){ between.push([tx,ty]); } }
+        else { add(tx,ty); if(c) break; }
+      }
+    }
+  };
+  // jump slide （成角/成飛）: may pass over pieces and holes; if it passed over
+  // at least one PIECE, it may only land on empty squares (no capture).
+  const jumpSlide=(dirs)=>{
+    for(const [dx,dy] of dirs){
+      let jumped=false;
+      for(let d=1;;d++){
+        const tx=x+dx*d, ty=y+dy*d; if(!inB(tx,ty)) break;
+        if(isHole(st,tx,ty)) continue; // holes are flown over, never landed on
+        const c=st.board[ty][tx];
+        if(!c){ add(tx,ty); continue; }
+        if(!jumped && c.owner!==o) add(tx,ty); // capture only on a clear path
+        jumped=true; // pass over this piece; beyond it, captures are off
+      }
+    }
+  };
+  if(!p.pr){
+    switch(p.t){
+      case 'FU': steps([[0,1]],true); break;
+      case 'KY': slide([[0,1]],true,false); break;
+      case 'KEI': steps([[1,2],[-1,2]],true); break;
+      case 'GIN': steps([[0,1],[1,1],[-1,1],[1,-1],[-1,-1]],true); break;
+      case 'KIN': steps(KIN_STEPS,true); break;
+      case 'OU': steps(OU_STEPS,false); break;
+      case 'KAKU': slide(DIAG,false,false); break;
+      case 'HI': slide(ORTHO,false,false); break;
+    }
+  } else {
+    switch(p.t){
+      case 'FU': // ビーム歩: cannot move at all; beam to the first piece in each of 8 dirs
+        for(const [dx,dy] of OU_STEPS){
+          for(let d=1;;d++){ const tx=x+dx*d, ty=y+dy*d; if(!inB(tx,ty)) break;
+            if(st.board[ty][tx]){ out.push({from:[x,y],to:[tx,ty],type:p.t,promote:false,sweep:[],drop:null,beam:true}); break; } }
+        }
+        break;
+      case 'KY': steps(KIN_STEPS,true); break; // 成香: kin moves (blast resolves in applyMove)
+      case 'KEI': steps(KEIMA_ALL,false); break; // 成桂: keima jumps in all 8 directions only
+      case 'GIN': steps(KIN_STEPS,true); break; // 成銀: kin moves (explosion in applyMove)
+      case 'KIN': steps([[0,1],[1,1],[-1,1],[1,-1],[-1,-1]],true); break; // 成金: gin moves
+      case 'KAKU': jumpSlide(DIAG); steps(ORTHO,false); break; // 龍馬: diag jump-slides + ortho 1 step
+      case 'HI': jumpSlide(ORTHO); steps(DIAG,false); break; // 竜王: ortho jump-slides + diag 1 step
+      case 'OU': // 成王: normal king steps + teleport to any empty non-hole square
+        steps(OU_STEPS,false);
+        for(let ty=0;ty<6;ty++) for(let tx=0;tx<5;tx++){
+          if(tx===x&&ty===y) continue;
+          if(st.board[ty][tx] || isHole(st,tx,ty)) continue;
+          out.push({from:[x,y],to:[tx,ty],type:p.t,promote:false,sweep:[],drop:null,teleport:true});
+        }
+        break;
+    }
+  }
+  // dedupe by destination+sweep signature
+  const seen=new Set(), res=[];
+  for(const m of out){ const k=m.to[0]+','+m.to[1]+'|'+m.sweep.map(s=>s.join(',')).join(';'); if(!seen.has(k)){ seen.add(k); res.push(m); } }
+  return res;
+}
+function canPromote(st,m){
+  const p = m.drop? null : st.board[m.from[1]][m.from[0]];
+  if(!p || p.pr) return false;
+  return inZone(p.owner,m.to[0],m.to[1]) || inZone(p.owner,m.from[0],m.from[1]);
+}
+function forcedPromo(st,m){
+  const p = st.board[m.from[1]][m.from[0]]; if(!p||p.pr) return false;
+  const fr=farRank(p.owner);
+  if((p.t==='FU'||p.t==='KY') && m.to[1]===fr) return true;
+  if(p.t==='KEI' && (p.owner===0 ? m.to[1]>=4 : m.to[1]<=1)) return true;
+  return false;
+}
+function expandPromo(st,moves){
+  const out=[];
+  for(const m of moves){
+    if(m.drop || !canPromote(st,m)){ out.push(m); continue; }
+    if(forcedPromo(st,m)){ out.push({...m,promote:true}); continue; }
+    out.push({...m,promote:true},{...m,promote:false});
+  }
+  return out;
+}
+function dropMoves(st,side){
+  const out=[], hand=st.hands[side];
+  for(const t of TYPES){
+    if(t==='OU' || !hand[t]) continue;
+    for(let y=0;y<6;y++) for(let x=0;x<5;x++){
+      if(st.board[y][x]) continue;
+      if(isHole(st,x,y)) continue;
+      const fr=farRank(side);
+      if((t==='FU'||t==='KY') && y===fr) continue;
+      if(t==='KEI' && (side===0 ? y>=4 : y<=1)) continue;
+      if(t==='FU'){ let nifu=false; for(let yy=0;yy<6;yy++){ const c=st.board[yy][x]; if(c&&c.owner===side&&c.t==='FU'&&!c.pr){ nifu=true; break; } } if(nifu) continue; }
+      out.push({from:null,to:[x,y],type:t,promote:false,sweep:[],drop:t});
+    }
+  }
+  return out;
+}
+function genAllMoves(st,side){
+  let moves=[];
+  for(let y=0;y<6;y++) for(let x=0;x<5;x++){ const c=st.board[y][x]; if(c&&c.owner===side) moves=moves.concat(pieceMoves(st,x,y)); }
+  moves = expandPromo(st,moves);
+  return moves.concat(dropMoves(st,side));
+}
+// 成香 blast: pieces on the 8 neighbors of (cx,cy) (kings excluded) are knocked
+// away. Outcomes are decided here in the logic; the view animates to match.
+// Each blown piece: random displacement (-2..2, not 0,0); off-board = removed
+// from the game; otherwise placed on the nearest empty non-hole square within
+// Chebyshev radius 3 of the landing point, with a 50% owner flip. pr preserved.
+function resolveBlast(st,cx,cy,fx){
+  const blown=[];
+  for(const [dx,dy] of OU_STEPS){
+    const nx=cx+dx, ny=cy+dy; if(!inB(nx,ny)) continue;
+    const c=st.board[ny][nx];
+    if(c && c.t!=='OU') blown.push({x:nx,y:ny,piece:c});
+  }
+  for(const b of blown) st.board[b.y][b.x]=null; // all vacated before placement
+  for(const b of blown){
+    let dx=0, dy=0;
+    do { dx=Math.floor(Math.random()*5)-2; dy=Math.floor(Math.random()*5)-2; } while(dx===0&&dy===0);
+    const lx=b.x+dx, ly=b.y+dy;
+    let placed=null;
+    if(inB(lx,ly)){
+      const cands=[];
+      for(let yy=ly-3;yy<=ly+3;yy++) for(let xx=lx-3;xx<=lx+3;xx++){
+        if(!inB(xx,yy) || isHole(st,xx,yy) || st.board[yy][xx]) continue;
+        cands.push([xx,yy,Math.hypot(xx-lx,yy-ly)+Math.random()*0.01]);
+      }
+      cands.sort((a,b2)=>a[2]-b2[2]);
+      if(cands.length) placed=[cands[0][0],cands[0][1]];
+    }
+    if(placed){
+      const np={t:b.piece.t, owner: Math.random()<0.5 ? 1-b.piece.owner : b.piece.owner, pr:b.piece.pr};
+      st.board[placed[1]][placed[0]]=np;
+      fx.blast.push({from:[b.x,b.y], to:placed, removed:false, piece:np});
+    } else {
+      fx.blast.push({from:[b.x,b.y], to:null, removed:true, piece:{t:b.piece.t,owner:b.piece.owner,pr:b.piece.pr}});
+    }
+  }
+}
+// applies move, returns list of captured piece types (base types).
+// Side effects are recorded in st.lastFx for the view:
+// {captured:[types], destroyed:[{x,y,t,owner,pr}] (beam), charred:[...] (explosion),
+//  blast:[{from,to,removed,piece}], newHoles:[[x,y]...], beam:{from,to}|null, teleport:bool}
+// Destroyed/charred pieces are REMOVED FROM THE GAME (never to hand).
+// Winner: if the mover's own king is gone after the move, the mover loses
+// (checked first); else if the enemy king is gone, the mover wins.
+function applyMove(st,m){
+  const side = m.drop? st.turn : st.board[m.from[1]][m.from[0]].owner;
+  const fx={captured:[],destroyed:[],charred:[],blast:[],newHoles:[],beam:null,teleport:false};
+  st.lastFx=fx;
+  const take=(x,y)=>{ const c=st.board[y][x]; if(c){ fx.captured.push(c.t); if(c.t!=='OU') st.hands[side][c.t]=(st.hands[side][c.t]||0)+1; st.board[y][x]=null; } }; // the king is captured = game over, never goes to hand
+  const destroy=(x,y,list)=>{ const c=st.board[y][x]; if(c){ list.push({x,y,t:c.t,owner:c.owner,pr:c.pr}); st.board[y][x]=null; } };
+  const addHole=(x,y)=>{ const hk=x+','+y; if(!st.holes.includes(hk)){ st.holes.push(hk); fx.newHoles.push([x,y]); } };
+  if(m.beam){
+    fx.beam={from:m.from,to:m.to};
+    destroy(m.to[0],m.to[1],fx.destroyed);
+    addHole(m.to[0],m.to[1]);
+  } else if(m.drop){
+    st.hands[side][m.drop]--; st.board[m.to[1]][m.to[0]]={t:m.drop,owner:side,pr:false};
+  } else {
+    const p=st.board[m.from[1]][m.from[0]];
+    const wasPr=p.pr;
+    const destHad=!!st.board[m.to[1]][m.to[0]];
+    take(m.to[0],m.to[1]);
+    st.board[m.from[1]][m.from[0]]=null;
+    if(m.promote) p.pr=true;
+    st.board[m.to[1]][m.to[0]]=p;
+    if(p.t==='OU' && wasPr){ addHole(m.from[0],m.from[1]); fx.teleport=!!m.teleport; } // 成王 leaves a hole behind
+    // 成銀/成金 capture explosion: neighbors of the destination are charred away
+    if(wasPr && (p.t==='GIN'||p.t==='KIN') && destHad){
+      for(const [dx,dy] of OU_STEPS){
+        const nx=m.to[0]+dx, ny=m.to[1]+dy; if(!inB(nx,ny)) continue;
+        destroy(nx,ny,fx.charred);
+      }
+    }
+    // 成香 promotion blast
+    if(m.promote && p.t==='KY') resolveBlast(st,m.to[0],m.to[1],fx);
+  }
+  if(!kingPos(st,side)) st.winner=1-side;
+  else if(!kingPos(st,1-side)) st.winner=side;
+  st.plies++; st.turn=1-side;
+  return fx.captured;
+}
+function evaluate(st,side){
+  if(st.winner!==null) return st.winner===side ? 1000000 : -1000000;
+  let s=0;
+  for(let y=0;y<6;y++) for(let x=0;x<5;x++){ const c=st.board[y][x]; if(!c) continue;
+    const v=VAL[c.t]+(c.pr?PROMO_BONUS[c.t]:0); s += c.owner===side? v : -v; }
+  for(const o of [0,1]) for(const t of TYPES){ const n=st.hands[o][t]||0; if(n) s += (o===side?1:-1)*n*VAL[t]*0.85; }
+  return s;
+}
+function moveScore(st,m){
+  let s=0; const d=st.board[m.to[1]][m.to[0]]; if(d) s+=VAL[d.t]*10;
+  for(const [sx,sy] of (m.sweep||[])){ const c=st.board[sy][sx]; if(c) s+=VAL[c.t]*10; }
+  if(m.promote) s+=500; return s;
+}
+function negamax(st,depth,alpha,beta,side){
+  if(st.winner!==null || depth===0) return evaluate(st,side);
+  const moves=genAllMoves(st,side);
+  if(!moves.length) return -900000;
+  moves.sort((a,b)=>moveScore(st,b)-moveScore(st,a));
+  let best=-Infinity;
+  for(const m of moves){
+    const ns=cloneState(st); applyMove(ns,m);
+    const v=-negamax(ns,depth-1,-beta,-alpha,1-side);
+    if(v>best) best=v; if(best>alpha) alpha=best; if(alpha>=beta) break;
+  }
+  return best;
+}
+function kingPos(st,side){
+  for(let y=0;y<6;y++) for(let x=0;x<5;x++){ const c=st.board[y][x]; if(c&&c.t==='OU'&&c.owner===side) return [x,y]; }
+  return null;
+}
+// Can `side`'s king be captured/destroyed by the opponent in one move on
+// state st? Uses full move generation for the opponent (board moves + drops),
+// so direct captures, beam shots (destination = the king's square) and jump
+// moves are covered by the destination pre-filter. The 成銀/成金 capture
+// explosion is NOT a destination hit — the king dies standing next to the
+// captured square — so those moves are pre-filtered on king-adjacency too.
+// Every candidate is verified with applyMove.
+function kingThreatened(st,side){
+  const kp=kingPos(st,side); if(!kp) return true; // king already gone
+  const atk=1-side;
+  for(const m of genAllMoves(st,atk)){
+    let hits=(m.to[0]===kp[0]&&m.to[1]===kp[1]);
+    if(!hits && m.from){
+      const mp=st.board[m.from[1]][m.from[0]];
+      if(mp && mp.pr && (mp.t==='GIN'||mp.t==='KIN') && st.board[m.to[1]][m.to[0]]
+         && Math.max(Math.abs(m.to[0]-kp[0]),Math.abs(m.to[1]-kp[1]))<=1) hits=true;
+    }
+    if(!hits) continue;
+    const ns=cloneState(st); ns.turn=atk; applyMove(ns,m);
+    if(ns.winner===atk) return true;
+  }
+  return false;
+}
+// Position history for the CPU: if the same position keeps recurring, the
+// random weak play is going in circles, so the CPU switches to its single
+// greedy-best move (still inside the king-safe pool) to break the cycle.
+// This changes no rules and no strength settings — it only stops endless
+// shuffling. History resets when a new game starts (plies drops).
+const cpuHist=new Map(); let cpuHistPlies=-1;
+let difficulty='normal'; // 'easy' | 'normal' | 'hard' — set from the title screen
+let gameMode='cpu'; // 'cpu' | '2p' (same-device offline versus)
+function posHash(st){
+  let h=st.turn+'|';
+  for(let y=0;y<6;y++) for(let x=0;x<5;x++){ const c=st.board[y][x]; h+= c? c.t+(c.pr?'*':'')+c.owner : '..'; }
+  h+='|'+TYPES.map(t=>(st.hands[0][t]||0)+','+(st.hands[1][t]||0)).join('/');
+  h+='|'+[...st.holes].sort().join(';');
+  return h;
+}
+function cpuChoose(st,side){
+  const moves=genAllMoves(st,side); if(!moves.length) return null;
+  if(st.plies<cpuHistPlies) cpuHist.clear();
+  cpuHistPlies=st.plies;
+  const hNow=posHash(st), seenN=cpuHist.get(hNow)||0; cpuHist.set(hNow,seenN+1);
+  // a direct king capture is still always taken (winning outranks king safety)
+  for(const m of moves){ const ns=cloneState(st); ns.turn=side; applyMove(ns,m); if(ns.winner===side) return m; }
+  // KING-SAFE FILTER: if any legal move leaves our king not capturable next
+  // turn, only choose from those — blunders still happen, but never suicidal
+  // ones that hand over the king while a safe move exists. This also covers
+  // escaping a current threat (king moves, capturing/blocking the attacker,
+  // interposing a drop): all of those are simply moves in the safe pool.
+  const safe=[];
+  for(const m of moves){
+    const ns=cloneState(st); ns.turn=side; applyMove(ns,m);
+    if(!kingThreatened(ns,side)) safe.push(m);
+  }
+  const pool = safe.length? safe : moves;
+  // repeated position (3rd time): break the cycle with the greedy best move
+  if(seenN>=2){
+    let bestM=null, bestV=-Infinity;
+    for(const m of pool){ const ns=cloneState(st); ns.turn=side; applyMove(ns,m);
+      const v=evaluate(ns,side); if(v>bestV){ bestV=v; bestM=m; } }
+    if(bestM) return bestM;
+  }
+  // HARD: depth-3 negamax, no blunders — picks the best move in the pool
+  if(difficulty==='hard'){
+    let best=-Infinity; const scored=[];
+    for(const m of pool){
+      const ns=cloneState(st); ns.turn=side; applyMove(ns,m);
+      const v = ns.winner===side? 1000000 : -negamax(ns,2,-Infinity,Infinity,1-side);
+      scored.push({m,v}); if(v>best) best=v;
+    }
+    const near=scored.filter(s=>s.v>=best-15);
+    return near[Math.floor(Math.random()*near.length)].m;
+  }
+  // EASY / NORMAL: blunder chance and randomness width differ
+  const blunderP = difficulty==='easy'? 0.5 : 0.15;
+  const range = difficulty==='easy'? 400 : 120;
+  if(Math.random()<blunderP) return pool[Math.floor(Math.random()*pool.length)];
+  // depth-1 greedy material only, picked randomly within `range` pts of best
+  let best=-Infinity; const scored=[];
+  for(const m of pool){
+    const ns=cloneState(st); ns.turn=side; applyMove(ns,m);
+    const v=evaluate(ns,side);
+    scored.push({m,v}); if(v>best) best=v;
+  }
+  const near=scored.filter(s=>s.v>=best-range);
+  return near[Math.floor(Math.random()*near.length)].m;
+}
+// ================= LOGIC END =================
+
+// ================= 3D =================
+const CS=1.0;
+const canvas=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x241708);
+scene.fog=new THREE.Fog(0x241708,26,44);
+const camera=new THREE.PerspectiveCamera(42,1,0.1,100);
+function fitCamera(){
+  const w=innerWidth,h=innerHeight; renderer.setSize(w,h); camera.aspect=w/h;
+  const d = camera.aspect<0.75 ? 16.5 : camera.aspect<1.05 ? 13.5 : 11.8;
+  camera.position.set(0,d*0.82,d*0.60); camera.lookAt(0,0,0.25); camera.updateProjectionMatrix();
+}
+addEventListener('resize',fitCamera); fitCamera();
+scene.add(new THREE.AmbientLight(0xfff2dd,0.75));
+const sun=new THREE.DirectionalLight(0xffe8c0,1.6); sun.position.set(5,12,6); sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024); sun.shadow.camera.left=-8; sun.shadow.camera.right=8; sun.shadow.camera.top=9; sun.shadow.camera.bottom=-9;
+scene.add(sun);
+const fill=new THREE.DirectionalLight(0xbfd4ff,0.35); fill.position.set(-6,8,-4); scene.add(fill);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60), new THREE.MeshStandardMaterial({color:0x2e1d0e,roughness:1}));
+floor.rotation.x=-Math.PI/2; floor.position.y=-0.32; floor.receiveShadow=true; scene.add(floor);
+
+function woodTex(draw,w,h){ const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d'); draw(g,w,h); const t=new THREE.CanvasTexture(c); t.anisotropy=4; return t; }
+const boardTex=woodTex((g,w,h)=>{
+  g.fillStyle='#dcb26e'; g.fillRect(0,0,w,h);
+  for(let i=0;i<380;i++){ g.strokeStyle=`rgba(150,100,40,${Math.random()*0.08})`; g.beginPath(); const y=Math.random()*h; g.moveTo(0,y); g.bezierCurveTo(w*0.3,y+4,w*0.7,y-4,w,y); g.stroke(); }
+  g.strokeStyle='#4a2f14'; g.lineWidth=3;
+  const cw=w/5, ch=h/6;
+  for(let i=0;i<=5;i++){ g.beginPath(); g.moveTo(i*cw,0); g.lineTo(i*cw,h); g.stroke(); }
+  for(let i=0;i<=6;i++){ g.beginPath(); g.moveTo(0,i*ch); g.lineTo(w,i*ch); g.stroke(); }
+},512,614);
+const board=new THREE.Mesh(new THREE.BoxGeometry(5*CS+0.5,0.3,6*CS+0.5),
+  [new THREE.MeshStandardMaterial({color:0x9a6c33,roughness:.8}),new THREE.MeshStandardMaterial({color:0x9a6c33,roughness:.8}),
+   new THREE.MeshStandardMaterial({map:boardTex,roughness:.65}),new THREE.MeshStandardMaterial({color:0x7a5226,roughness:.9}),
+   new THREE.MeshStandardMaterial({color:0x9a6c33,roughness:.8}),new THREE.MeshStandardMaterial({color:0x9a6c33,roughness:.8})]);
+board.position.y=-0.15; board.receiveShadow=true; scene.add(board);
+
+function tray(z){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(5.4,0.22,1.15), new THREE.MeshStandardMaterial({color:0x8a5c2a,roughness:.85}));
+  m.position.set(0,-0.1,z); m.receiveShadow=true; scene.add(m); return m;
+}
+tray(3.85); tray(-3.85);
+
+function sqPos(x,y){ return new THREE.Vector3((x-2)*CS, 0, (2.5-y)*CS); }
+function trayPos(owner,slot){ return new THREE.Vector3(-2.2+slot*0.62, 0.12, owner===0? 3.85 : -3.85); }
+
+const pieceShape=(()=>{ const s=new THREE.Shape();
+  s.moveTo(0,0.48); s.lineTo(0.30,0.20); s.lineTo(0.40,-0.46); s.lineTo(-0.40,-0.46); s.lineTo(-0.30,0.20); s.closePath(); return s; })();
+const pieceGeo=new THREE.ExtrudeGeometry(pieceShape,{depth:0.15,bevelEnabled:true,bevelThickness:0.02,bevelSize:0.02,bevelSegments:1});
+pieceGeo.rotateX(-Math.PI/2);
+const pieceMat=new THREE.MeshStandardMaterial({color:0xf0d49a,roughness:.55});
+
+const pieceMatSide=new THREE.MeshStandardMaterial({color:0xd9b878,roughness:.6});
+const SCALE={OU:1.1,KAKU:1.04,HI:1.04,GIN:1.0,KIN:1.0,KEI:0.97,KY:0.97,FU:0.93};
+const FULL={FU:'歩兵',KY:'香車',KEI:'桂馬',GIN:'銀将',KIN:'金将',KAKU:'角行',HI:'飛車',OU:'王将'};
+function kanjiTex(t,pr){
+  return woodTex((g,w,h)=>{
+    g.clearRect(0,0,w,h); g.fillStyle= pr? '#c0270c':'#1d1408'; g.textAlign='center'; g.textBaseline='middle';
+    const txt = pr? PROMO_KANJI[t] : FULL[t];
+    if(txt.length<=2){ g.font='900 118px "Hiragino Mincho ProN","Yu Mincho",serif';
+      if(txt.length===1) g.fillText(txt,w/2,h*0.54);
+      else { g.fillText(txt[0],w/2,h*0.37); g.fillText(txt[1],w/2,h*0.73); } }
+    else { g.font='900 84px "Hiragino Mincho ProN","Yu Mincho",serif';
+      g.fillText(txt[0],w/2,h*0.30); g.fillText(txt[1],w/2,h*0.58); g.fillText(txt[2],w/2,h*0.85); }
+    if(pr){ g.font='800 30px "Hiragino Sans",sans-serif'; g.fillStyle='#c0270c'; g.fillText(ABILITY[t][0],w/2,h*0.95); }
+  },256,300);
+}
+const texCache={};
+function getTex(t,pr){ const k=t+(pr?'P':''); if(!texCache[k]) texCache[k]=kanjiTex(t,pr); return texCache[k]; }
+function makePieceMesh(t,owner,pr){
+  const grp=new THREE.Group();
+  const body=new THREE.Mesh(pieceGeo,[pieceMat,pieceMatSide]); body.castShadow=true; grp.add(body);
+  const top=new THREE.Mesh(new THREE.PlaneGeometry(0.78,0.92), new THREE.MeshBasicMaterial({map:getTex(t,pr),transparent:true}));
+  top.rotation.x=-Math.PI/2; top.position.y=0.175; grp.add(top);
+  const s=SCALE[t]; grp.scale.setScalar(s);
+  if(owner===1) grp.rotation.y=Math.PI;
+  grp.userData.topPlane=top;
+  return grp;
+}
+
+// ---- tweens ----
+const tweens=[];
+function tween(dur,onUpdate){ return new Promise(res=>{ tweens.push({t:0,dur,onUpdate,res}); }); }
+function lerpV(a,b,k,out){ out.set(a.x+(b.x-a.x)*k, a.y+(b.y-a.y)*k, a.z+(b.z-a.z)*k); }
+const easeIO=t=> t<.5? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+
+// ================= MOVE / IMPACT FX (reversi-style: float + glow + slam) =================
+// ---- shared point-particle systems (per-particle color/alpha/size/life/gravity/drag/bounce) ----
+function makePointsSystem(max, additive){
+  const geo=new THREE.BufferGeometry();
+  const pos=new Float32Array(max*3), col=new Float32Array(max*3), alp=new Float32Array(max), siz=new Float32Array(max);
+  for(let i=0;i<max;i++) pos[i*3+1]=-99;
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('pcolor', new THREE.BufferAttribute(col,3));
+  geo.setAttribute('palpha', new THREE.BufferAttribute(alp,1));
+  geo.setAttribute('psize', new THREE.BufferAttribute(siz,1));
+  const mat=new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false, blending: additive? THREE.AdditiveBlending:THREE.NormalBlending,
+    uniforms:{ uScale:{value: 650*renderer.getPixelRatio()} },
+    vertexShader:`attribute vec3 pcolor; attribute float palpha; attribute float psize;
+      uniform float uScale; varying vec3 vC; varying float vA;
+      void main(){ vC=pcolor; vA=palpha; vec4 mv=modelViewMatrix*vec4(position,1.0);
+        gl_PointSize=psize*(uScale/-mv.z); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader:`varying vec3 vC; varying float vA;
+      void main(){ float r=length(gl_PointCoord-0.5)*2.0;
+        float a=smoothstep(1.0,0.15,r)*vA; if(a<0.004) discard;
+        gl_FragColor=vec4(vC,a); }`
+  });
+  const points=new THREE.Points(geo,mat); points.frustumCulled=false; scene.add(points);
+  const pool=[]; for(let i=0;i<max;i++) pool.push({alive:false,x:0,y:-99,z:0,vx:0,vy:0,vz:0,life:0,maxLife:0.6,grav:0,drag:0,bounce:0,floorY:0.02,r:1,g:1,b:1,alpha:0.8,size:0.2,grow:0,fadePow:1});
+  let cursor=0;
+  function spawn(o){ const p=pool[cursor]; cursor=(cursor+1)%max;
+    p.alive=true; p.life=0; p.maxLife=o.maxLife||0.6; p.x=o.x; p.y=o.y; p.z=o.z;
+    p.vx=o.vx||0; p.vy=o.vy||0; p.vz=o.vz||0; p.grav=o.grav||0; p.drag=o.drag||0;
+    p.bounce=o.bounce||0; p.floorY=(o.floorY!==undefined)? o.floorY:0.02;
+    p.r=o.r; p.g=o.g; p.b=o.b; p.alpha=(o.alpha!==undefined)? o.alpha:0.8;
+    p.size=o.size||0.2; p.grow=o.grow||0; p.fadePow=o.fadePow||1; return p; }
+  function update(dt){
+    if(dt<=0) return;
+    for(let i=0;i<max;i++){ const p=pool[i];
+      if(!p.alive){ continue; }
+      p.life+=dt;
+      if(p.life>=p.maxLife){ p.alive=false; alp[i]=0; pos[i*3+1]=-99; continue; }
+      const dmp=Math.exp(-p.drag*dt);
+      p.vx*=dmp; p.vz*=dmp; p.vy=p.vy*dmp + p.grav*dt;
+      p.x+=p.vx*dt; p.y+=p.vy*dt; p.z+=p.vz*dt;
+      if(p.bounce && p.y<p.floorY && p.vy<0){ p.y=p.floorY; p.vy*=-p.bounce; p.vx*=0.7; p.vz*=0.7; }
+      const lt=p.life/p.maxLife;
+      pos[i*3]=p.x; pos[i*3+1]=p.y; pos[i*3+2]=p.z;
+      col[i*3]=p.r; col[i*3+1]=p.g; col[i*3+2]=p.b;
+      alp[i]=p.alpha*Math.pow(1-lt,p.fadePow);
+      siz[i]=p.size + p.grow*lt;
+    }
+    geo.attributes.position.needsUpdate=true; geo.attributes.pcolor.needsUpdate=true;
+    geo.attributes.palpha.needsUpdate=true; geo.attributes.psize.needsUpdate=true;
+  }
+  function clear(){
+    for(let i=0;i<max;i++){ pool[i].alive=false; alp[i]=0; pos[i*3+1]=-99; }
+    geo.attributes.position.needsUpdate=true; geo.attributes.palpha.needsUpdate=true;
+  }
+  function count(){ let n=0; for(let i=0;i<max;i++) if(pool[i].alive) n++; return n; }
+  return {spawn, update, clear, count};
+}
+const fxAdd=makePointsSystem(600,true);   // sparks + converging glow motes + embers (additive)
+const fxSoft=makePointsSystem(900,false); // dust + wood chips + lingering smoke (soft)
+const R=Math.random;
+function emitSparks(p,n,power){
+  for(let i=0;i<n;i++){ const a=R()*Math.PI*2, sp=(0.4+R()*1.1)*power;
+    fxAdd.spawn({x:p.x,y:0.08,z:p.z, vx:Math.cos(a)*sp, vy:1.2+R()*2.2*power, vz:Math.sin(a)*sp,
+      grav:-5.5, drag:1.0, maxLife:0.3+R()*0.3, r:1.0,g:0.82,b:0.42, alpha:0.95, size:0.05+R()*0.05, fadePow:1.4});
+  }
+}
+function emitDust(p,n){
+  for(let i=0;i<n;i++){ const a=R()*Math.PI*2, sp=0.25+R()*0.75;
+    fxSoft.spawn({x:p.x+(R()-0.5)*0.3, y:0.06, z:p.z+(R()-0.5)*0.3,
+      vx:Math.cos(a)*sp, vy:0.35+R()*0.6, vz:Math.sin(a)*sp,
+      grav:-0.35, drag:2.4, maxLife:0.55+R()*0.4, r:0.80,g:0.69,b:0.52, alpha:0.30, size:0.30+R()*0.2, grow:1.15, fadePow:1.2});
+  }
+}
+// a dust cloud that expands and HANGS in the air (~1.2s) instead of vanishing
+function emitDustCloud(p,n){
+  for(let i=0;i<n;i++){ const a=R()*Math.PI*2, sp=0.15+R()*0.5;
+    fxSoft.spawn({x:p.x+(R()-0.5)*0.4, y:0.10+R()*0.15, z:p.z+(R()-0.5)*0.4,
+      vx:Math.cos(a)*sp, vy:0.22+R()*0.4, vz:Math.sin(a)*sp,
+      grav:-0.12, drag:1.7, maxLife:1.0+R()*0.7, r:0.70,g:0.60,b:0.45, alpha:0.34, size:0.5+R()*0.3, grow:2.3, fadePow:1.0});
+  }
+}
+function emitChips(p,n,floorY){
+  for(let i=0;i<n;i++){ const a=R()*Math.PI*2, sp=0.4+R()*1.2, tone=0.75+R()*0.45;
+    fxSoft.spawn({x:p.x+(R()-0.5)*0.25, y:0.10, z:p.z+(R()-0.5)*0.25,
+      vx:Math.cos(a)*sp, vy:1.4+R()*1.8, vz:Math.sin(a)*sp,
+      grav:-9, drag:0.4, bounce:0.35, floorY, maxLife:0.7+R()*0.4,
+      r:0.78*tone, g:0.58*tone, b:0.33*tone, alpha:0.95, size:0.09+R()*0.07, fadePow:2.5});
+  }
+}
+function emitConverge(tp){
+  const a=R()*Math.PI*2, dist=0.45+R()*0.45, life=0.26+R()*0.08;
+  const sx=tp.x+Math.cos(a)*dist, sz=tp.z+Math.sin(a)*dist, sy=0.12+R()*0.4;
+  fxAdd.spawn({x:sx, y:sy, z:sz, vx:(tp.x-sx)/life, vy:(tp.y+0.12-sy)/life, vz:(tp.z-sz)/life,
+    grav:0, drag:0, maxLife:life, r:1.0,g:0.85,b:0.5, alpha:0.85, size:0.06+R()*0.05, fadePow:0.7});
+}
+// ---- glow disc under the floating piece ----
+const glowTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d');
+  const gr=g.createRadialGradient(64,64,4,64,64,64); gr.addColorStop(0,'rgba(255,255,255,0.9)'); gr.addColorStop(0.45,'rgba(255,255,255,0.35)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr; g.fillRect(0,0,128,128); return new THREE.CanvasTexture(c); })();
+const glowMat=new THREE.MeshBasicMaterial({map:glowTex,color:0xffd777,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+const glowDisc=new THREE.Mesh(new THREE.PlaneGeometry(2.0,2.0),glowMat);
+glowDisc.rotation.x=-Math.PI/2; glowDisc.position.y=0.03; glowDisc.visible=false; scene.add(glowDisc);
+// ---- expanding impact rings ----
+const ringTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
+  g.strokeStyle='rgba(255,255,255,0.95)'; g.lineWidth=13; g.shadowColor='rgba(255,255,255,0.9)'; g.shadowBlur=16;
+  g.beginPath(); g.arc(128,128,104,0,Math.PI*2); g.stroke(); return new THREE.CanvasTexture(c); })();
+const rings=[];
+function spawnRing(p,maxScale,color,delay){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),
+    new THREE.MeshBasicMaterial({map:ringTex,color,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  m.rotation.x=-Math.PI/2; m.position.set(p.x,0.035,p.z); m.visible=false; scene.add(m);
+  rings.push({m,t:-(delay||0),dur:0.5,max:maxScale});
+}
+function updateRings(dt){
+  for(let i=rings.length-1;i>=0;i--){ const r=rings[i]; r.t+=dt;
+    if(r.t<0) continue;
+    const k=r.t/r.dur;
+    if(k>=1){ scene.remove(r.m); r.m.material.dispose(); rings.splice(i,1); continue; }
+    r.m.visible=true;
+    const e=1-Math.pow(1-k,3), s=0.35+(r.max-0.35)*e;
+    r.m.scale.set(s,s,s); r.m.material.opacity=0.95*Math.pow(1-k,1.4);
+  }
+}
+// ---- impact juice state: light flash / camera shake / board dip / hitstop ----
+const flash=new THREE.PointLight(0xffdf9e,0,9,1.8); scene.add(flash);
+function flashAt(p,i){ flash.position.set(p.x,0.8,p.z); flash.intensity=i; }
+let shakeAmp=0, boardDip=0, hitstopUntil=0;
+function addShake(a){ shakeAmp=Math.max(shakeAmp,a); }
+function impactFx(p,level){
+  playKachi(level===2? 0.9 : level===1? 0.7 : 0.5);
+  spawnRing(p, level===2? 1.8 : level===1? 1.3 : 0.95, 0xffd777, 0);
+  if(level>=1) spawnRing(p, level===2? 2.5 : 1.75, 0xfff0c0, 0.07);
+  emitDust(p, level===2? 11 : level===1? 7 : 4);
+  if(level>=1) emitSparks(p, level===2? 16 : 9, level===2? 1.35 : 1.0);
+  if(level>=1) emitChips(p, level===2? 7 : 4, 0.03);
+  flashAt(p, level===2? 22 : level===1? 13 : 6);
+  addShake(level===2? 0.085 : level===1? 0.05 : 0.026);
+  if(level===2) boardDip=Math.max(boardDip,0.03);
+}
+function updateFx(dt){
+  fxAdd.update(dt); fxSoft.update(dt); updateRings(dt); updateShards(dt);
+}
+
+// Carry a piece the reversi way: no hands — the piece floats up with a glow
+// beneath it and light motes converging into it, glides across, then SLAMS
+// down. impact: 0 normal, 1 capture, 2 sweep/hole (biggest slam).
+async function animateCarry(owner,pieceMesh,fromPos,toPos,onPlace,impact){
+  impact=impact||0;
+  if(!pieceMesh){ if(onPlace) onPlace(); return; }
+  const F=fromPos.clone(), T=toPos.clone(), H=0.82;
+  glowDisc.visible=true; glowDisc.scale.setScalar(pieceMesh.scale.x||1); glowMat.opacity=0;
+  const setP=(x,y,z,tx,tz)=>{ pieceMesh.position.set(x,y,z); pieceMesh.rotation.x=tx; pieceMesh.rotation.z=tz;
+    glowDisc.position.set(x,0.03,z); };
+  let frame=0;
+  const motes=()=>{ if((frame++%2)===0){ emitConverge(pieceMesh.position); emitConverge(pieceMesh.position); } };
+  // lift off, floating
+  await tween(180,k=>{ const e=easeIO(k);
+    setP(F.x, F.y+(H-F.y)*e, F.z, -0.07*Math.sin(e*Math.PI/2), 0.05*Math.sin(e*Math.PI/2));
+    glowMat.opacity=0.6*e; motes(); });
+  // glide with a gentle bob and bank into the move
+  await tween(300,k=>{ const e=easeIO(k), bob=Math.sin(e*Math.PI)*0.13, sway=Math.sin(e*Math.PI);
+    setP(F.x+(T.x-F.x)*e, H+bob, F.z+(T.z-F.z)*e, (T.z-F.z)*0.07*sway, -(T.x-F.x)*0.07*sway);
+    glowMat.opacity=0.6+0.18*Math.sin(e*Math.PI*3); motes(); });
+  // slam down
+  await tween(95,k=>{ const e=k*k;
+    setP(T.x, H+(T.y-H)*e, T.z, 0, 0); glowMat.opacity=0.6*(1-e); });
+  pieceMesh.position.copy(T); pieceMesh.rotation.x=0; pieceMesh.rotation.z=0;
+  glowDisc.visible=false; glowMat.opacity=0;
+  if(onPlace) onPlace();
+  impactFx(T,impact);
+}
+
+// ---- special-move animations (beam / teleport / blast / char) ----
+const beamMat=new THREE.MeshBasicMaterial({color:0xfff3b0,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+const beamGlowMat=new THREE.MeshBasicMaterial({color:0xffb84d,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
+function beamMesh(r,mat){ const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,1,8,1,true),mat); m.visible=false; scene.add(m); return m; }
+const beamCore=beamMesh(0.035,beamMat), beamGlow=beamMesh(0.11,beamGlowMat);
+function aimBeam(mesh,a,b){ const mid=a.clone().add(b).multiplyScalar(0.5); mesh.position.copy(mid);
+  mesh.scale.set(1,a.distanceTo(b),1);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), b.clone().sub(a).normalize()); mesh.visible=true; }
+// ビーム歩 fires: bright line flashes to the target, the target shatters and
+// its square caves in (breakCell builds the hole + rubble).
+async function animateBeam(fromPos,toPos,targetMesh,tx,ty){
+  const a=fromPos.clone(); a.y=0.22; const b=toPos.clone(); b.y=0.22;
+  aimBeam(beamCore,a,b); aimBeam(beamGlow,a,b);
+  const tp=toPos.clone();
+  let hitDone=false;
+  await tween(430,k=>{
+    const ph = k<0.25? k/0.25 : 1-(k-0.25)/0.75;
+    beamMat.opacity=0.95*ph; beamGlowMat.opacity=0.4*ph;
+    if(k>=0.22 && !hitDone){ hitDone=true;
+      if(targetMesh){ scene.remove(targetMesh); pieceMeshes.delete(key(tx,ty)); }
+      breakCell(tx,ty);
+      emitSparks(tp,14,1.3); emitChips(tp,6,0.03);
+    }
+  });
+  beamCore.visible=false; beamGlow.visible=false; beamMat.opacity=0; beamGlowMat.opacity=0;
+}
+// 成王 teleport: rise, spin, shrink away with glow — origin caves into a hole —
+// then slam in at the destination.
+async function animateTeleport(mesh,fromPos,toPos,fromXY){
+  const orig=mesh.scale.x;
+  glowDisc.visible=true; glowDisc.scale.setScalar(orig); glowMat.opacity=0.5;
+  glowDisc.position.set(fromPos.x,0.03,fromPos.z);
+  await tween(260,k=>{ const e=easeIO(k);
+    mesh.position.set(fromPos.x, fromPos.y+0.85*e, fromPos.z);
+    mesh.rotation.y+=0.35; mesh.scale.setScalar(orig*(1-0.85*e));
+    glowMat.opacity=0.5*(1-e); });
+  mesh.visible=false; glowDisc.visible=false; glowMat.opacity=0;
+  breakCell(fromXY[0],fromXY[1]);
+  mesh.visible=true;
+  mesh.position.set(toPos.x, toPos.y+0.85, toPos.z);
+  mesh.scale.setScalar(orig*0.15);
+  await tween(210,k=>{ const e=easeIO(k);
+    mesh.position.set(toPos.x, toPos.y+0.85*(1-e), toPos.z);
+    mesh.rotation.y+=0.3; mesh.scale.setScalar(orig*(0.15+0.85*e)); });
+  mesh.position.copy(toPos); mesh.scale.setScalar(orig);
+  impactFx(toPos,1);
+}
+// 成香 blast physics (power-reversi style): blown pieces fly ballistically
+// with 3-axis spin, bounce on the board with damping, then their yaw
+// converges to the side of the owner the logic decided — the landing
+// orientation IS the ownership tell. Removed pieces fly off the board,
+// bounce on the floor, and fade out only at the very end.
+// Driven from the main loop via updateBlastPhys; animateBlast awaits settling.
+const blastPhys=[];
+function updateBlastPhys(dt){
+  if(!blastPhys.length || dt<=0) return;
+  for(let i=blastPhys.length-1;i>=0;i--){
+    const j=blastPhys[i], mesh=j.mesh; j.t+=dt;
+    if(j.vanish){
+      j.vel.y-=11*dt;
+      mesh.position.addScaledVector(j.vel,dt);
+      mesh.rotation.x+=j.ang.x*dt; mesh.rotation.y+=j.ang.y*dt; mesh.rotation.z+=j.ang.z*dt;
+      const fl=-0.28; // floor outside the board
+      if(mesh.position.y<fl && j.vel.y<0){ mesh.position.y=fl; j.vel.y*=-0.35; j.vel.x*=0.6; j.vel.z*=0.6;
+        j.ang.multiplyScalar(0.5); emitDust(mesh.position,2); }
+      if(j.t>0.85){ const f=Math.max(0,1-(j.t-0.85)/0.3);
+        for(const mm of j.mats){ mm.transparent=true; mm.opacity=f; } }
+      if(j.t>=1.15){ scene.remove(mesh); blastPhys.splice(i,1); j.res(); }
+      continue;
+    }
+    if(j.phase===0){ // ballistic arc from -> to, tumbling
+      const k=Math.min(1,j.t/j.T);
+      mesh.position.set(j.fp.x+(j.tp.x-j.fp.x)*k, Math.sin(k*Math.PI)*j.peak, j.fp.z+(j.tp.z-j.fp.z)*k);
+      mesh.rotation.x+=j.ang.x*dt; mesh.rotation.y+=j.ang.y*dt; mesh.rotation.z+=j.ang.z*dt;
+      if(k>=1){ j.phase=1; j.t=0; j.hop=0; j.ang.multiplyScalar(0.4);
+        emitDust(j.tp,4); if(j.strong) spawnRing(j.tp,0.95,0xffd777,0); }
+    } else if(j.phase===1){ // decaying hops on the landing square
+      const hopH=[0.17,0.06], hopD=[0.17,0.13];
+      const u=Math.min(1,j.t/hopD[j.hop]);
+      mesh.position.y=Math.sin(u*Math.PI)*hopH[j.hop];
+      mesh.rotation.x+=j.ang.x*dt; mesh.rotation.y+=j.ang.y*dt; mesh.rotation.z+=j.ang.z*dt;
+      if(u>=1){ j.hop++; j.t=0; j.ang.multiplyScalar(0.45); emitDust(j.tp,2);
+        if(j.hop>=hopH.length){ j.phase=2; j.t=0;
+          j.settleFrom=mesh.rotation.y;
+          j.settleTo=j.targetRot + Math.round((j.settleFrom-j.targetRot)/(Math.PI*2))*Math.PI*2;
+          const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+          j.pitchFrom=wrap(mesh.rotation.x); j.rollFrom=wrap(mesh.rotation.z);
+          mesh.rotation.x=j.pitchFrom; mesh.rotation.z=j.rollFrom; } }
+    } else { // settle: yaw converges to the owner's side, pitch/roll flatten out
+      const u=Math.min(1,j.t/0.22), e=easeIO(u);
+      mesh.rotation.y=j.settleFrom+(j.settleTo-j.settleFrom)*e;
+      mesh.rotation.x=j.pitchFrom*(1-e); mesh.rotation.z=j.rollFrom*(1-e);
+      mesh.position.set(j.tp.x,0,j.tp.z);
+      if(u>=1){ mesh.rotation.set(0,j.targetRot,0); blastPhys.splice(i,1); j.res(); }
+    }
+  }
+}
+async function animateBlast(fx){
+  const raw=[];
+  for(const b of fx.blast){
+    const mesh=pieceMeshes.get(key(b.from[0],b.from[1])); if(!mesh) continue;
+    raw.push({b,mesh});
+    pieceMeshes.delete(key(b.from[0],b.from[1]));
+  }
+  if(!raw.length) return;
+  playCrack();
+  const strong=raw.length>=3; // a big blast earns a landing ring per piece
+  // removed pieces get spread-out exit slots around the board so they fan
+  // out and never pile up on the same floor spot (reference: power-reversi)
+  const removedIdx=new Map(); let rCount=0;
+  for(const {b} of raw) if(b.removed) removedIdx.set(b,rCount++);
+  await Promise.all(raw.map(({b,mesh},idx)=>new Promise(res=>{
+    const fp=sqPos(b.from[0],b.from[1]);
+    mesh.position.copy(fp);
+    const ang=new THREE.Vector3((R()-0.5)*14,(R()-0.5)*16,(R()-0.5)*14);
+    const launch=()=>{
+      if(b.removed){
+        const mats=[]; // cloned so the final fade never touches shared materials
+        mesh.traverse(o=>{ if(o.isMesh){ const cl=Array.isArray(o.material)? o.material.map(mm=>mm.clone()) : o.material.clone();
+          o.material=cl; (Array.isArray(cl)?cl:[cl]).forEach(mm=>mats.push(mm)); } });
+        const i=removedIdx.get(b);
+        const dir=fp.clone(); dir.y=0; if(dir.lengthSq()<0.01) dir.set(1,0,0); dir.normalize();
+        const baseA=Math.atan2(dir.z,dir.x);
+        const a=baseA + (i-(rCount-1)/2)*0.55; // fan the exits apart
+        const slot=new THREE.Vector3(fp.x+Math.cos(a)*(2.3+(i%2)*0.8), 0, fp.z+Math.sin(a)*(2.3+(i%2)*0.8));
+        const vy=3.0+R()*0.5, tHit=(vy+Math.sqrt(vy*vy+4*5.5*0.28))/11; // time to first floor contact
+        const vel=new THREE.Vector3((slot.x-fp.x)/tHit, vy, (slot.z-fp.z)/tHit);
+        blastPhys.push({mesh,t:0,vanish:true,vel,ang,mats,res});
+      } else {
+        const tp=sqPos(b.to[0],b.to[1]);
+        const dist=fp.distanceTo(tp);
+        blastPhys.push({mesh,t:0,vanish:false,fp,tp,ang,res,phase:0,hop:0,strong,
+          T:0.42+dist*0.13, peak:0.55+dist*0.16+R()*0.25,
+          targetRot: b.piece.owner===1? Math.PI:0});
+      }
+    };
+    if(idx===0) launch(); else setTimeout(launch, idx*55); // staggered: flights never cross through each other
+  })));
+}
+// 成銀/成金 explosion: double ring + flash + shake at the blast center
+// (hitstop when a king is charred), neighbors blacken, smoke, and crumble
+// into dark chip particles.
+async function animateChar(fx,centerPos){
+  const jobs=[];
+  for(const c of fx.charred){
+    const mesh=pieceMeshes.get(key(c.x,c.y)); if(!mesh) continue;
+    const mats=[];
+    mesh.traverse(o=>{ if(o.isMesh){ const cl=Array.isArray(o.material)? o.material.map(mm=>mm.clone()) : o.material.clone();
+      o.material=cl; (Array.isArray(cl)?cl:[cl]).forEach(mm=>{ if(mm.color) mats.push({m:mm,c:mm.color.clone()}); }); } });
+    const p=sqPos(c.x,c.y);
+    jobs.push({mesh,mats,orig:mesh.scale.x,p});
+    pieceMeshes.delete(key(c.x,c.y));
+    emitSparks(p,5,0.8);
+    // the square stays destroyed: scorch decal, lingering smoke, charcoal bits
+    addScorch(c.x,c.y,false); addSmoke(c.x,c.y,'scorch'); spawnCharBits(c.x,c.y);
+    // charred crumble: dark chips that bounce once and fade
+    for(let i=0;i<6;i++){ const a=R()*Math.PI*2, sp=0.3+R()*0.9;
+      fxSoft.spawn({x:p.x+(R()-0.5)*0.2, y:0.12, z:p.z+(R()-0.5)*0.2,
+        vx:Math.cos(a)*sp, vy:1.0+R()*1.4, vz:Math.sin(a)*sp, grav:-9, drag:0.4, bounce:0.3, floorY:0.02,
+        maxLife:0.5+R()*0.35, r:0.13,g:0.11,b:0.09, alpha:0.95, size:0.07+R()*0.06, fadePow:2.2});
+    }
+  }
+  if(!jobs.length) return;
+  if(centerPos){ spawnRing(centerPos,1.25,0xffcf7a,0); spawnRing(centerPos,2.0,0xffe9b0,0.07); }
+  const kingCharred=fx.charred.some(c=>c.t==='OU');
+  flashAt(centerPos||jobs[0].p, kingCharred? 26:16);
+  addShake(kingCharred? 0.12:0.06);
+  if(kingCharred){ boardDip=Math.max(boardDip,0.05); hitstopUntil=performance.now()+65; }
+  playCrack();
+  const black=new THREE.Color(0x060606);
+  let smoked=0;
+  await tween(500,k=>{
+    for(const j of jobs){
+      for(const rec of j.mats) rec.m.color.copy(rec.c).lerp(black,Math.min(1,k*1.6));
+      j.mesh.scale.setScalar(j.orig*(1-0.8*k*k));
+      j.mesh.position.y=-0.1*k;
+    }
+    smoked++;
+    for(const j of jobs){ // thick black smoke while it burns, plus rising embers
+      fxSoft.spawn({x:j.p.x+(R()-0.5)*0.3, y:0.25, z:j.p.z+(R()-0.5)*0.3, vx:(R()-0.5)*0.2, vy:0.7+R()*0.5, vz:(R()-0.5)*0.2,
+        grav:0.5, drag:1.2, maxLife:0.8+R()*0.4, r:0.08,g:0.07,b:0.06, alpha:0.55, size:0.3, grow:1.5, fadePow:1.1});
+      if(smoked%4===0)
+        fxAdd.spawn({x:j.p.x+(R()-0.5)*0.25, y:0.15, z:j.p.z+(R()-0.5)*0.25, vx:(R()-0.5)*0.3, vy:0.8+R()*0.7, vz:(R()-0.5)*0.3,
+          grav:-1.5, drag:1, maxLife:0.35+R()*0.25, r:1,g:0.5,b:0.15, alpha:0.9, size:0.05+R()*0.04, fadePow:1.2});
+    }
+  });
+  for(const j of jobs) scene.remove(j.mesh);
+}
+
+// ================= LINGERING DESTRUCTION (reversi-style: damage stays) ====
+// Destroyed squares keep telling the story for the rest of the game:
+// holes smolder with rising smoke + embers + a pulsing glow at the pit
+// bottom, charred squares keep a black scorch decal and charcoal bits,
+// and cracks creep onto the squares next to a fresh hole.
+// ---- smoke emitters (one per destroyed square, ticked in the main loop) ----
+const smokeEmitters=new Map(); // key 'h:x,y' (hole) | 's:x,y' (scorched square)
+let smokeTime=0;
+function addSmoke(x,y,kind){
+  const k=(kind==='hole'? 'h:':'s:')+x+','+y;
+  if(!smokeEmitters.has(k)) smokeEmitters.set(k,{kind,x,y,timer:R()*0.15,ember:R()*0.4});
+}
+function updateSmoke(dt){
+  smokeTime+=dt;
+  emberMat.opacity=0.30+0.20*Math.sin(smokeTime*2.6); // pit glow breathes
+  if(dt<=0) return;
+  for(const e of smokeEmitters.values()){
+    if(e.kind==='hole'){ // occasional ember drifting up out of the pit
+      e.ember-=dt;
+      if(e.ember<=0){ e.ember=0.35+R()*0.4;
+        if(R()<0.7){ const p=sqPos(e.x,e.y);
+          fxAdd.spawn({x:p.x+(R()-0.5)*0.2, y:-0.04, z:p.z+(R()-0.5)*0.2,
+            vx:(R()-0.5)*0.06, vy:0.55+R()*0.4, vz:(R()-0.5)*0.06, grav:0.3, drag:0.8,
+            maxLife:0.45+R()*0.3, r:1.0,g:0.45,b:0.13, alpha:0.85, size:0.05+R()*0.04, fadePow:1.3});
+        }
+      }
+    }
+    e.timer-=dt;
+    if(e.timer>0) continue;
+    e.timer = e.kind==='hole'? 0.12 : 0.24; // ~1 particle per 0.12s per hole: cheap, endless
+    if(st.board[e.y] && st.board[e.y][e.x]) continue; // a piece sits there: smoke waits its turn
+    const p=sqPos(e.x,e.y);
+    fxSoft.spawn({x:p.x+(R()-0.5)*0.24, y:e.kind==='hole'? 0.02:0.07, z:p.z+(R()-0.5)*0.24,
+      vx:(R()-0.5)*0.07, vy:0.34+R()*0.22, vz:(R()-0.5)*0.07, grav:0.22, drag:0.7,
+      maxLife:1.6, r:0.13,g:0.12,b:0.11, alpha:e.kind==='hole'? 0.27:0.18,
+      size:0.36+R()*0.12, grow:1.7, fadePow:1.0});
+  }
+}
+// ---- pulsing ember glow at the bottom of every pit ----
+const emberMat=new THREE.MeshBasicMaterial({color:0xff6a22,transparent:true,opacity:0.4,blending:THREE.AdditiveBlending,depthWrite:false});
+const emberGeo=new THREE.CircleGeometry(0.17,18);
+// ---- scorch decals (permanent blackened marks on the board surface) ----
+function makeScorchTex(){
+  const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
+  const gr=g.createRadialGradient(128,128,10,128,128,126);
+  gr.addColorStop(0,'rgba(8,5,3,0.92)'); gr.addColorStop(0.55,'rgba(10,6,4,0.72)');
+  gr.addColorStop(0.85,'rgba(12,8,5,0.32)'); gr.addColorStop(1,'rgba(12,8,5,0)');
+  g.fillStyle=gr; g.fillRect(0,0,256,256);
+  for(let i=0;i<26;i++){ // irregular burnt blotches around the rim
+    const a=R()*Math.PI*2, rr=66+R()*56, r=8+R()*22, cx=128+Math.cos(a)*rr, cy=128+Math.sin(a)*rr;
+    const bg=g.createRadialGradient(cx,cy,1,cx,cy,r);
+    bg.addColorStop(0,`rgba(5,3,2,${0.22+R()*0.3})`); bg.addColorStop(1,'rgba(5,3,2,0)');
+    g.fillStyle=bg; g.beginPath(); g.arc(cx,cy,r,0,7); g.fill();
+  }
+  for(let i=0;i<130;i++){ // dark speckles
+    const a=R()*Math.PI*2, rr=Math.pow(R(),0.6)*110;
+    g.fillStyle=`rgba(0,0,0,${0.15+R()*0.35})`;
+    g.beginPath(); g.arc(128+Math.cos(a)*rr,128+Math.sin(a)*rr,1+R()*3,0,7); g.fill();
+  }
+  return new THREE.CanvasTexture(c);
+}
+const scorchTexs=[makeScorchTex(),makeScorchTex(),makeScorchTex()];
+const scorchGroup=new THREE.Group(); scene.add(scorchGroup);
+const scorchSet=new Set(), rimScorchSet=new Set(), crackSet=new Set();
+const scorchGeo=new THREE.PlaneGeometry(1,1); scorchGeo.rotateX(-Math.PI/2);
+function addScorch(x,y,rim){
+  const set=rim? rimScorchSet:scorchSet, k=x+','+y;
+  if(set.has(k)) return; set.add(k);
+  const m=new THREE.Mesh(scorchGeo, new THREE.MeshBasicMaterial({
+    map:scorchTexs[Math.floor(R()*scorchTexs.length)], transparent:true,
+    opacity:rim? 0.8:0.95, depthWrite:false}));
+  const p=sqPos(x,y), s=rim? 1.8:1.04;
+  m.scale.set(s,s,s); m.position.set(p.x, rim? 0.005:0.009, p.z);
+  m.rotation.y=R()*Math.PI*2; m.renderOrder=1;
+  scorchGroup.add(m);
+}
+// ---- crack decals that creep onto squares adjacent to a new hole ----
+const crackTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d');
+  g.strokeStyle='rgba(16,8,2,0.95)'; g.lineCap='round';
+  function jag(x0,y0,x1,y1,w){ g.lineWidth=w; g.beginPath(); g.moveTo(x0,y0);
+    let px=x0, py=y0;
+    for(let i=1;i<=5;i++){ const t=i/5; px=x0+(x1-x0)*t+(R()-0.5)*10; py=y0+(y1-y0)*t+(R()-0.5)*10; g.lineTo(px,py); }
+    g.stroke();
+    if(w>2){ const bx=x0+(x1-x0)*0.55, by=y0+(y1-y0)*0.55; jag(bx,by,bx+(R()-0.5)*44,by+22+R()*22,1.6); } }
+  jag(4,64,122,52,4.5); jag(4,64,114,88,3); jag(4,64,106,28,2.6);
+  return new THREE.CanvasTexture(c); })();
+const crackGeo=new THREE.PlaneGeometry(0.95,0.95); crackGeo.rotateX(-Math.PI/2);
+function addCrackDecal(hx,hy,nx,ny){
+  const k=nx+','+ny+'>'+hx+','+hy;
+  if(crackSet.has(k)) return; crackSet.add(k);
+  const m=new THREE.Mesh(crackGeo, new THREE.MeshBasicMaterial({map:crackTex,transparent:true,opacity:0.9,depthWrite:false}));
+  const hp=sqPos(hx,hy), np=sqPos(nx,ny);
+  m.position.set(np.x+(hp.x-np.x)*0.22, 0.007, np.z+(hp.z-np.z)*0.22);
+  m.rotation.y=Math.atan2(-(np.z-hp.z), np.x-hp.x); // crack lines run hole -> neighbour
+  m.renderOrder=1;
+  scorchGroup.add(m);
+}
+// ---- charcoal rubble bits that stay on an exploded square ----
+const charGroup=new THREE.Group(); scene.add(charGroup);
+const charBitMat=new THREE.MeshStandardMaterial({color:0x100c09,roughness:1});
+const charBitGeo=new THREE.BoxGeometry(1,1,1);
+function spawnCharBits(x,y){
+  const p=sqPos(x,y), n=3+Math.floor(R()*3);
+  for(let i=0;i<n;i++){ const s=0.05+R()*0.07;
+    const m=new THREE.Mesh(charBitGeo,charBitMat);
+    m.scale.set(s,s*0.55,s*(0.7+R()*0.6));
+    m.position.set(p.x+(R()-0.5)*0.55, 0.016, p.z+(R()-0.5)*0.55);
+    m.rotation.y=R()*Math.PI*2;
+    charGroup.add(m);
+  }
+}
+
+// ---- board holes (beam kills, promoted-king origins) ----
+const holeGroup=new THREE.Group(); scene.add(holeGroup);
+const pitMat=new THREE.MeshStandardMaterial({color:0x140a04,roughness:1});
+const pitBottomMat=new THREE.MeshBasicMaterial({color:0x050202});
+const crackMat=new THREE.MeshStandardMaterial({color:0x150a02,roughness:1});
+const chipWoodMat=new THREE.MeshStandardMaterial({color:0xc79a58,roughness:.85});
+function hashRand(seed){ let a=(seed*2654435761)>>>0; return ()=>{ a=(a*1664525+1013904223)>>>0; return a/4294967296; }; }
+function rebuildHoles(){
+  while(holeGroup.children.length) holeGroup.remove(holeGroup.children[0]);
+  for(const hk of st.holes){
+    const [hx,hy]=hk.split(',').map(Number); const p=sqPos(hx,hy); const rnd=hashRand(hx*31+hy*57+7);
+    const g=new THREE.Group(); g.position.copy(p);
+    const pit=new THREE.Mesh(new THREE.CylinderGeometry(0.37,0.26,0.30,18),pitMat); pit.position.y=-0.14; g.add(pit);
+    const bot=new THREE.Mesh(new THREE.CircleGeometry(0.28,18),pitBottomMat); bot.rotation.x=-Math.PI/2; bot.position.y=-0.285; g.add(bot);
+    const ember=new THREE.Mesh(emberGeo,emberMat); ember.rotation.x=-Math.PI/2; ember.position.y=-0.262; g.add(ember); // smoldering glow
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(0.365,0.030,6,20),crackMat); rim.rotation.x=Math.PI/2; rim.position.y=0.002; rim.scale.set(1,1,0.5); g.add(rim);
+    for(let i=0;i<7;i++){ // radiating crack lines: darker and wider than before
+      const a=rnd()*Math.PI*2, len=0.2+rnd()*0.3;
+      const crack=new THREE.Mesh(new THREE.BoxGeometry(0.052,0.007,len),crackMat);
+      crack.position.set(Math.sin(a)*(0.37+len/2), 0.004, Math.cos(a)*(0.37+len/2)); crack.rotation.y=a; g.add(crack);
+    }
+    for(let i=0;i<6;i++){ // chipped wood fragments around the rim
+      const a=rnd()*Math.PI*2, s=0.05+rnd()*0.08;
+      const chip=new THREE.Mesh(new THREE.BoxGeometry(s,0.022,s*(0.6+rnd()*0.7)),chipWoodMat);
+      chip.position.set(Math.sin(a)*0.42, 0.012, Math.cos(a)*0.42); chip.rotation.y=rnd()*3; g.add(chip);
+    }
+    holeGroup.add(g);
+  }
+  // keep the lingering smoke emitters in sync with the hole set
+  const holeKeys=new Set(st.holes);
+  for(const [k,e] of smokeEmitters) if(e.kind==='hole' && !holeKeys.has(k.slice(2))) smokeEmitters.delete(k);
+  for(const hk of st.holes){ const [hx,hy]=hk.split(',').map(Number);
+    smokeEmitters.delete('s:'+hk); // a hole over a scorch: the hole's smoke wins
+    addSmoke(hx,hy,'hole');
+  }
+}
+// ---- board destruction: pre-generated shard plates + rubble physics ----
+const shardTopMat=new THREE.MeshStandardMaterial({color:0xdcb26e,roughness:0.65});
+const shardSideMat=new THREE.MeshStandardMaterial({color:0x7c4f22,roughness:0.9});
+const shardTopCharMat=new THREE.MeshStandardMaterial({color:0x8f6a38,roughness:0.85}); // smoke-darkened top
+const shardSideCharMat=new THREE.MeshStandardMaterial({color:0x2b1a0a,roughness:1});   // charred cut face
+const shardGeos=[];
+(function(){ let seed=987654321; const rnd=()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; };
+  for(let i=0;i<16;i++){
+    const n=3+Math.floor(rnd()*4), Rr=0.10+rnd()*0.09, elong=(rnd()<0.4)? 1.3+rnd()*0.4 : 1.0;
+    const angs=[]; for(let j=0;j<n;j++) angs.push(j/n*Math.PI*2 + rnd()*0.55);
+    angs.sort((a,b)=>a-b);
+    const sh=new THREE.Shape();
+    angs.forEach((a,j)=>{ const rr=Rr*(0.62+rnd()*0.62), x=Math.cos(a)*rr*elong, y=Math.sin(a)*rr;
+      if(j===0) sh.moveTo(x,y); else sh.lineTo(x,y); });
+    sh.closePath();
+    shardGeos.push(new THREE.ExtrudeGeometry(sh,{depth:0.05,bevelEnabled:false}));
+  }
+})();
+const rubble=[];
+const rubbleGroup=new THREE.Group(); scene.add(rubbleGroup);
+function spawnShards(cx,cz){
+  const jobs=[{n:2,s:1.35},{n:6,s:0.75}];
+  for(const job of jobs) for(let i=0;i<job.n;i++){
+    // big shards read as burnt wreckage; small ones mix clean and charred
+    const mats = job.s>1? [shardTopCharMat,shardSideCharMat]
+      : (R()<0.5? [shardTopMat,shardSideCharMat] : [shardTopMat,shardSideMat]);
+    const m=new THREE.Mesh(shardGeos[Math.floor(R()*shardGeos.length)],mats);
+    m.rotation.order='YXZ'; m.castShadow=true;
+    m.scale.setScalar(job.s*(0.8+R()*0.5));
+    m.position.set(cx+(R()-0.5)*0.30, 0.07, cz+(R()-0.5)*0.30);
+    m.rotation.set(R()*3,R()*3,R()*3);
+    rubbleGroup.add(m);
+    const a=R()*Math.PI*2, sp=0.2+R()*0.6;
+    rubble.push({m, vx:Math.cos(a)*sp, vy:1.1+R()*1.0, vz:Math.sin(a)*sp,
+      sx:(R()-0.5)*11, sy:(R()-0.5)*11, sz:(R()-0.5)*11, cx, cz, settled:false});
+  }
+}
+function updateShards(dt){
+  if(dt<=0) return;
+  for(const s of rubble){ if(s.settled) continue;
+    s.vy-=7.5*dt;
+    s.m.position.x+=s.vx*dt; s.m.position.y+=s.vy*dt; s.m.position.z+=s.vz*dt;
+    s.m.rotation.x+=s.sx*dt; s.m.rotation.y+=s.sy*dt; s.m.rotation.z+=s.sz*dt;
+    const d=Math.hypot(s.m.position.x-s.cx, s.m.position.z-s.cz);
+    const floorY= d<0.33 ? -0.245 : 0.028; // inside the pit vs on the board surface
+    if(s.m.position.y<floorY){
+      s.m.position.y=floorY;
+      if(Math.abs(s.vy)>1.3){ s.vy*=-0.15; s.vx*=0.55; s.vz*=0.55; s.sx*=0.35; s.sy*=0.35; s.sz*=0.35; }
+      else { s.settled=true; // come to rest lying flat-ish, and stay as rubble
+        s.m.rotation.set(-Math.PI/2+(R()-0.5)*0.13, R()*Math.PI*2, (R()-0.5)*0.11); }
+    }
+  }
+}
+// A sweep-broken cell gives way: pit is (re)built, shards burst and rain in,
+// dust/chips/sparks, ring flash, shake, board dip and a brief hitstop.
+function breakCell(x,y){
+  const p=sqPos(x,y);
+  rebuildHoles();
+  spawnShards(p.x,p.z);
+  emitDust(p,16); emitDustCloud(p,10); emitChips(p,16,-0.24); emitSparks(p,18,1.35);
+  spawnRing(p,2.0,0xffcf7a,0); spawnRing(p,2.8,0xffe9b0,0.06); spawnRing(p,3.6,0xffe9b0,0.14);
+  flashAt(p,26); addShake(0.15); boardDip=Math.max(boardDip,0.05);
+  hitstopUntil=performance.now()+60;
+  playCrack();
+  // the damage stays visible: scorch darkening around the rim, and cracks
+  // creeping onto neighbouring squares
+  addScorch(x,y,true);
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const nx=x+dx, ny=y+dy;
+    if(inB(nx,ny) && !isHole(st,nx,ny) && R()<0.55) addCrackDecal(x,y,nx,ny);
+  }
+}
+
+// ---- sound ----
+let AC=null;
+function playKachi(vol){
+  try{
+    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+    const t=AC.currentTime, dur=0.07, buf=AC.createBuffer(1,AC.sampleRate*dur,AC.sampleRate), d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,2.2);
+    const src=AC.createBufferSource(); src.buffer=buf;
+    const f=AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value=2100; f.Q.value=1.1;
+    const gn=AC.createGain(); gn.gain.setValueAtTime(vol||0.5,t); gn.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    src.connect(f); f.connect(gn); gn.connect(AC.destination); src.start();
+  }catch(e){}
+}
+
+function playCrack(){
+  try{
+    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+    const t=AC.currentTime, dur=0.22, buf=AC.createBuffer(1,AC.sampleRate*dur,AC.sampleRate), d=buf.getChannelData(0);
+    let last=0; for(let i=0;i<d.length;i++){ const w=Math.random()*2-1; last=(last+0.35*w)/1.35; d[i]=last*2.4*Math.pow(1-i/d.length,1.4); }
+    const src=AC.createBufferSource(); src.buffer=buf;
+    const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=650;
+    const gn=AC.createGain(); gn.gain.setValueAtTime(0.7,t); gn.gain.exponentialRampToValueAtTime(0.001,t+dur);
+    src.connect(f); f.connect(gn); gn.connect(AC.destination); src.start();
+    const o=AC.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(95,t); o.frequency.exponentialRampToValueAtTime(48,t+0.16);
+    const og=AC.createGain(); og.gain.setValueAtTime(0.35,t); og.gain.exponentialRampToValueAtTime(0.001,t+0.18);
+    o.connect(og); og.connect(AC.destination); o.start(t); o.stop(t+0.2);
+  }catch(e){}
+}
+
+// ================= GAME / UI =================
+let st=newState();
+let pieceMeshes=new Map(); // "x,y" -> group
+let standMeshes={0:[],1:[]};
+let markers=[];
+let selected=null; // {kind:'board',x,y,moves} | {kind:'drop',type,moves}
+let busy=true, gameOver=false, pendingPromo=null;
+let gameGen=0; // bumped on reset; stale cpu turns / timers check this and bail
+const key=(x,y)=>x+','+y;
+const turnPill=document.getElementById('turnPill');
+const abilityEl=document.getElementById('ability');
+
+function clearMarkers(){ for(const m of markers){ scene.remove(m); m.geometry.dispose(); } markers=[]; }
+function showMarkers(moves){
+  clearMarkers();
+  const seen=new Set();
+  for(const m of moves){
+    const k=key(m.to[0],m.to[1]); if(seen.has(k)) continue; seen.add(k);
+    const isCap = !!st.board[m.to[1]][m.to[0]]; // beam targets also show red (a piece sits there)
+    const geo=new THREE.RingGeometry(0.26,0.40,28);
+    const mat=new THREE.MeshBasicMaterial({color: isCap? 0xff4433:0x33dd66,transparent:true,opacity:0.9,side:THREE.DoubleSide});
+    const ring=new THREE.Mesh(geo,mat); ring.rotation.x=-Math.PI/2;
+    const p=sqPos(m.to[0],m.to[1]); ring.position.set(p.x,0.02,p.z);
+    ring.userData={kind:'marker',x:m.to[0],y:m.to[1]};
+    const dot=new THREE.Mesh(new THREE.CircleGeometry(0.10,20), new THREE.MeshBasicMaterial({color:isCap?0xff4433:0x33dd66,transparent:true,opacity:0.85}));
+    dot.rotation.x=-Math.PI/2; dot.position.set(p.x,0.021,p.z); dot.userData=ring.userData;
+    scene.add(ring); scene.add(dot); markers.push(ring,dot);
+  }
+}
+function rebuildPieces(exceptKey){
+  for(const [k,m] of pieceMeshes){ if(k!==exceptKey){ scene.remove(m); } }
+  const keep = exceptKey? pieceMeshes.get(exceptKey):null;
+  pieceMeshes=new Map();
+  for(let y=0;y<6;y++) for(let x=0;x<5;x++){ const c=st.board[y][x]; if(!c) continue;
+    if(keep && key(x,y)===exceptKey){ pieceMeshes.set(exceptKey,keep); continue; }
+    const m=makePieceMesh(c.t,c.owner,c.pr); const p=sqPos(x,y); m.position.copy(p);
+    m.userData={kind:'piece',x,y}; scene.add(m); pieceMeshes.set(key(x,y),m);
+  }
+  rebuildStands();
+  rebuildHoles();
+}
+function rebuildStands(){
+  for(const o of [0,1]){ for(const m of standMeshes[o]) scene.remove(m); standMeshes[o]=[];
+    let slot=0;
+    for(const t of TYPES){ const n=st.hands[o][t]||0;
+      for(let i=0;i<n;i++){ const m=makePieceMesh(t,o,false); m.scale.multiplyScalar(0.8);
+        m.position.copy(trayPos(o,slot)); m.position.y=0.12+i*0.02;
+        m.userData={kind:'stand',type:t,owner:o}; scene.add(m); standMeshes[o].push(m); slot+=0.55; }
+      if(n) slot+=0.25;
+    }
+  }
+  syncChips();
+}
+function syncChips(){
+  const mk=(o,el,interactive)=>{
+    el.innerHTML='';
+    for(const t of TYPES){ const n=st.hands[o][t]||0; if(!n) continue;
+      const b=document.createElement(interactive?'button':'span'); b.className='chip'; b.textContent=KANJI[t]+(n>1?'×'+n:'');
+      if(interactive){ if(selected&&selected.kind==='drop'&&selected.type===t) b.classList.add('sel');
+        b.addEventListener('click',()=>selectDrop(t)); }
+      el.appendChild(b);
+    }
+  };
+  mk(1,document.getElementById('cpuChips'),gameMode==='2p');
+  mk(0,document.getElementById('playerChips'),true);
+}
+function updateHUD(){
+  if(gameOver) return;
+  turnPill.innerHTML = gameMode==='2p'? (st.turn===0? '1Pの番' : '2Pの番') : (st.turn===0? 'あなたの番' : '相手の番');
+  if(selected&&selected.kind==='board'){
+    const c=st.board[selected.y][selected.x];
+    if(c&&c.pr) abilityEl.innerHTML=`<span>${ABILITY[c.t][0]}：${ABILITY[c.t][1]}</span>`; else abilityEl.innerHTML='';
+  } else if(selected&&selected.kind==='drop'){ abilityEl.innerHTML=''; }
+  else abilityEl.innerHTML='';
+}
+function deselect(){ selected=null; clearMarkers(); updateHUD(); syncChips(); }
+function selectBoard(x,y){
+  const c=st.board[y][x]; if(!c||c.owner!==st.turn) return;
+  selected={kind:'board',x,y,moves:pieceMoves(st,x,y).filter(m=>true)};
+  selected.moves=expandPromo(st,pieceMoves(st,x,y));
+  // markers by destination only
+  showMarkers(selected.moves); updateHUD();
+}
+function selectDrop(t){
+  if(busy||gameOver||(gameMode==='cpu'&&st.turn!==0)) return;
+  if(!(st.hands[st.turn][t]>0)) return;
+  if(selected&&selected.kind==='drop'&&selected.type===t){ deselect(); return; }
+  selected={kind:'drop',type:t,moves:dropMoves(st,st.turn).filter(m=>m.drop===t)};
+  showMarkers(selected.moves); updateHUD(); syncChips();
+}
+
+// perform a move (human or cpu) with the matching animation; returns promise.
+// Logic is applied first; st.lastFx tells the view what to animate.
+async function doMove(m,owner){
+  const gen=gameGen;
+  busy=true; deselect();
+  let movingMesh=null, fromPos, toPos=sqPos(m.to[0],m.to[1]);
+  if(m.drop){
+    // spawn the board mesh at the tray, carry it in
+    movingMesh=makePieceMesh(m.drop,owner,false);
+    fromPos=trayPos(owner,2); movingMesh.position.copy(fromPos); scene.add(movingMesh);
+  } else {
+    fromPos=sqPos(m.from[0],m.from[1]);
+    movingMesh=pieceMeshes.get(key(m.from[0],m.from[1]));
+  }
+  const destMesh = (!m.drop && !m.beam && st.board[m.to[1]][m.to[0]]) ? pieceMeshes.get(key(m.to[0],m.to[1])) : null;
+  const beamMesh = m.beam ? pieceMeshes.get(key(m.to[0],m.to[1])) : null;
+  const wasCapture = !!destMesh;
+  applyMove(st,m);
+  const fx=st.lastFx||{captured:[],charred:[],blast:[],newHoles:[]};
+  if(m.beam){
+    await animateBeam(fromPos,toPos,beamMesh,m.to[0],m.to[1]);
+  } else if(m.teleport){
+    await animateTeleport(movingMesh,fromPos,toPos,m.from);
+  } else {
+    await animateCarry(owner,movingMesh,fromPos,toPos,()=>{
+      if(destMesh && destMesh!==movingMesh){ scene.remove(destMesh); pieceMeshes.delete(key(m.to[0],m.to[1])); }
+    }, wasCapture? 1:0);
+    // promoted king's normal move also leaves a hole at its origin
+    if(!m.drop && fx.newHoles.some(h=>h[0]===m.from[0]&&h[1]===m.from[1])) breakCell(m.from[0],m.from[1]);
+    if(fx.charred && fx.charred.length) await animateChar(fx,toPos);
+    if(fx.blast && fx.blast.length) await animateBlast(fx);
+  }
+  if(gen!==gameGen) return; // game was reset mid-animation: abandon this move
+  // settle: rebuild all cleanly (promotion texture / flipped owners / holes)
+  if(movingMesh){ scene.remove(movingMesh); }
+  rebuildPieces(null);
+  updateHUD();
+  if(st.winner!==null){ endGame(st.winner); return; }
+  if(genAllMoves(st,st.turn).length===0){ endGame(1-st.turn); return; } // safety valve: no legal moves = loss
+  if(kingThreatened(st,st.turn)) showOute(st.turn);
+  busy=false;
+  if(gameMode==='cpu'&&st.turn===1) cpuTurn();
+}
+async function cpuTurn(){
+  const gen=gameGen;
+  busy=true; updateHUD();
+  await new Promise(r=>setTimeout(r,350));
+  if(gen!==gameGen) return; // reset while waiting: this turn belongs to the old game
+  const m=cpuChoose(st,1);
+  if(!m){ endGame(0); return; }
+  await doMove(m,1);
+}
+function showOute(threatened){
+  const el=document.getElementById('oute');
+  const mine = threatened===0; // player's king is in check (CPU gave it)
+  el.textContent = '王手！';
+  el.classList.toggle('enemy', mine);
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  try{ if(AC){ const t=AC.currentTime, o=AC.createOscillator(), g=AC.createGain(), f=AC.createBiquadFilter();
+    o.type='sawtooth'; o.frequency.setValueAtTime(180,t); o.frequency.exponentialRampToValueAtTime(720,t+0.16);
+    f.type='bandpass'; f.frequency.value=900; f.Q.value=1.2;
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.12,t+0.05); g.gain.exponentialRampToValueAtTime(0.0001,t+0.3);
+    o.connect(f); f.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+0.32); } }catch(e){}
+}
+let lastResult={head:'',sub:'',text:''};
+function endGame(winner){
+  gameOver=true; busy=true;
+  const head = gameMode==='2p'? (winner===0? '1Pの勝ち！':'2Pの勝ち！') : (winner===0? '勝ち！':'負け…');
+  const sub = st.winner!==null? `${st.plies}手で王を取った` : `${st.plies}手・相手に合法手なし`;
+  document.getElementById('resultTxt').textContent = head;
+  document.getElementById('resultSub').textContent = sub;
+  const modeLabel = gameMode==='2p'? '2P戦' : ({easy:'優しい',normal:'普通',hard:'難しい'})[difficulty];
+  const text = (gameMode==='2p'
+    ? `能力開花！成り将棋【2P戦】${st.plies}手で${winner===0?'1P':'2P'}の勝ち！`
+    : (winner===0? `能力開花！成り将棋【${modeLabel}】${st.plies}手で王を取って勝ち！` : `能力開花！成り将棋【${modeLabel}】${st.plies}手で王を取られた…`))
+    + `\nhttps://sa008ta.github.io/nari-shogi/\n#成り将棋 #ブラウザゲーム #インディーゲーム`;
+  lastResult={head,sub,text,intent:'https://twitter.com/intent/tweet?text='+encodeURIComponent(text)};
+  document.getElementById('resultOv').classList.add('on');
+  updateHUD();
+}
+
+function markerTap(x,y){
+  if(!selected) return;
+  const cand=selected.moves.filter(m=>m.to[0]===x&&m.to[1]===y);
+  if(!cand.length) return;
+  if(cand.length===1){ doMove(cand[0],0); return; }
+  const pm=cand.find(m=>m.promote), nm=cand.find(m=>!m.promote);
+  if(pm&&nm){ pendingPromo={pm,nm}; document.getElementById('promoOv').classList.add('on'); }
+  else doMove(cand[0],0);
+}
+// ---- input ----
+const ray=new THREE.Raycaster(), ptr=new THREE.Vector2();
+let downAt=0;
+canvas.addEventListener('pointerdown',e=>{ downAt=Date.now(); });
+canvas.addEventListener('pointerup',e=>{
+  if(Date.now()-downAt>400 || busy || gameOver || (gameMode==='cpu'&&st.turn!==0)) return;
+  ptr.x=(e.clientX/innerWidth)*2-1; ptr.y=-(e.clientY/innerHeight)*2+1;
+  ray.setFromCamera(ptr,camera);
+  const targets=[...markers];
+  for(const m of pieceMeshes.values()) m.traverse(o=>{ if(o.isMesh) targets.push(o); });
+  for(const m of standMeshes[0]) m.traverse(o=>{ if(o.isMesh) targets.push(o); });
+  for(const m of standMeshes[1]) m.traverse(o=>{ if(o.isMesh) targets.push(o); });
+  const hits=ray.intersectObjects(targets,false);
+  if(!hits.length){ return; }
+  let o=hits[0].object, ud=o.userData;
+  while((!ud||!ud.kind) && o.parent){ o=o.parent; ud=o.userData; }
+  if(!ud||!ud.kind) return;
+  if(ud.kind==='marker'){ markerTap(ud.x,ud.y); return; }
+  if(ud.kind==='piece'){
+    const c=st.board[ud.y][ud.x];
+    if(selected&&selected.kind==='board'&&selected.x===ud.x&&selected.y===ud.y){ deselect(); return; }
+    if(c&&c.owner===st.turn) selectBoard(ud.x,ud.y);
+    else if(selected&&selected.moves.some(m=>m.to[0]===ud.x&&m.to[1]===ud.y)) markerTap(ud.x,ud.y);
+    return;
+  }
+  if(ud.kind==='stand'&&ud.owner===st.turn){ selectDrop(ud.type); return; }
+});
+document.getElementById('promoYes').addEventListener('click',()=>{ document.getElementById('promoOv').classList.remove('on'); if(pendingPromo){ const m=pendingPromo.pm; pendingPromo=null; doMove(m,0); } });
+document.getElementById('promoNo').addEventListener('click',()=>{ document.getElementById('promoOv').classList.remove('on'); if(pendingPromo){ const m=pendingPromo.nm; pendingPromo=null; doMove(m,0); } });
+// ---- もう一局: full in-page reset (no reload — the in-app viewer can't
+// reliably reload, which is why the old button appeared dead) ----
+function resetGame(){
+  gameGen++; // invalidate any pending cpu turn / furigoma timers of the old game
+  // settle in-flight animation work so nothing keeps running into the new game
+  for(const tw of tweens) tw.res();
+  tweens.length=0;
+  for(const j of blastPhys){ scene.remove(j.mesh); j.res(); }
+  blastPhys.length=0;
+  // destruction rubble (settled shards stay in the scene until this cleanup)
+  for(const s of rubble) rubbleGroup.remove(s.m);
+  rubble.length=0;
+  // impact rings
+  for(const r of rings){ scene.remove(r.m); r.m.material.dispose(); }
+  rings.length=0;
+  // particles
+  fxAdd.clear(); fxSoft.clear();
+  // lingering destruction: smoke emitters, scorch/crack decals, charcoal bits
+  smokeEmitters.clear();
+  for(const m of [...scorchGroup.children]) scorchGroup.remove(m);
+  scorchSet.clear(); rimScorchSet.clear(); crackSet.clear();
+  for(const m of [...charGroup.children]) charGroup.remove(m);
+  // shared fx state: glow, beam, flash, shake, board dip, hitstop
+  glowDisc.visible=false; glowMat.opacity=0;
+  beamCore.visible=false; beamGlow.visible=false; beamMat.opacity=0; beamGlowMat.opacity=0;
+  flash.intensity=0; shakeAmp=0; boardDip=0; hitstopUntil=0;
+  // fresh game state
+  st=newState();
+  selected=null; pendingPromo=null; gameOver=false; busy=true;
+  clearMarkers();
+  rebuildPieces(null); // rebuilds pieces, stands, holes (now none) and chips
+  // overlays: back to the title screen, like a first load
+  document.getElementById('resultOv').classList.remove('on');
+  document.getElementById('promoOv').classList.remove('on');
+  document.getElementById('furiOv').classList.remove('on');
+  document.getElementById('furiTxt').textContent='';
+  document.getElementById('titleOv').classList.add('on');
+  document.getElementById('startBtn').style.display='';
+  document.getElementById('vsBtn').style.display='';
+  document.getElementById('tag1p').style.display='none';
+  document.getElementById('tag2p').style.display='none';
+  document.getElementById('diffRow').style.display='none';
+  document.getElementById('backBtn').style.display='none';
+  updateHUD();
+}
+document.getElementById('againBtn').addEventListener('click',resetGame);
+document.getElementById('resultTitleBtn').addEventListener('click',resetGame);
+// ---- result share: square 1080x1080 composite (scene snapshot + title/result band) ----
+document.getElementById('shareImgBtn').addEventListener('click',()=>{
+  try{
+    renderer.render(scene,camera); // fresh frame so the snapshot is not blank
+    const S=1080, cv=document.createElement('canvas'); cv.width=S; cv.height=S;
+    const g=cv.getContext('2d');
+    const src=renderer.domElement, sw=src.width, sh=src.height, side=Math.min(sw,sh);
+    g.fillStyle='#17100a'; g.fillRect(0,0,S,S);
+    g.drawImage(src,(sw-side)/2,(sh-side)/2,side,side,0,0,S,S);
+    const grad=g.createLinearGradient(0,S*0.62,0,S);
+    grad.addColorStop(0,'rgba(10,6,3,0)'); grad.addColorStop(0.45,'rgba(10,6,3,.88)'); grad.addColorStop(1,'rgba(10,6,3,.97)');
+    g.fillStyle=grad; g.fillRect(0,S*0.62,S,S*0.38);
+    g.textAlign='center'; g.fillStyle='#ffd94d';
+    g.font='900 92px "Hiragino Sans","Noto Sans JP",sans-serif';
+    g.fillText('成り将棋 '+(gameMode==='2p'? '2P戦' : ({easy:'優しい',normal:'普通',hard:'難しい'})[difficulty]), S/2, S*0.80);
+    g.fillStyle='#fff'; g.font='900 84px "Hiragino Sans","Noto Sans JP",sans-serif';
+    g.fillText(lastResult.head, S/2, S*0.895);
+    g.fillStyle='#e8cf9f'; g.font='700 44px "Hiragino Sans","Noto Sans JP",sans-serif';
+    g.fillText(lastResult.sub, S/2, S*0.955);
+    cv.toBlob(async blob=>{
+      const file=new File([blob],'nari-shogi-result.png',{type:'image/png'});
+      if(navigator.canShare && navigator.canShare({files:[file]})){
+        try{ await navigator.share({files:[file],text:lastResult.text}); return; }catch(e){ if(e&&e.name==='AbortError') return; }
+      }
+      window.open(lastResult.intent,'_blank');
+    },'image/png');
+  }catch(e){
+    window.open(lastResult.intent,'_blank');
+  }
+});
+document.getElementById('titleBtn').addEventListener('click',resetGame);
+
+// ---- 特殊能力表 (top-right): toggle with the button, close on board tap ----
+const abilityPanel=document.getElementById('abilityPanel');
+document.getElementById('abilityBtn').addEventListener('click',()=>abilityPanel.classList.toggle('on'));
+canvas.addEventListener('pointerdown',()=>abilityPanel.classList.remove('on'));
+
+// ---- furigoma & start ----
+document.getElementById('startBtn').addEventListener('click',()=>{
+  document.getElementById('startBtn').style.display='none';
+  document.getElementById('vsBtn').style.display='none';
+  document.getElementById('diffRow').style.display='flex';
+  document.getElementById('backBtn').style.display='';
+});
+document.getElementById('backBtn').addEventListener('click',()=>{
+  document.getElementById('diffRow').style.display='none';
+  document.getElementById('backBtn').style.display='none';
+  document.getElementById('startBtn').style.display='';
+  document.getElementById('vsBtn').style.display='';
+});
+document.querySelectorAll('.diff').forEach(b=>b.addEventListener('click',()=>{
+  difficulty=b.dataset.d; gameMode='cpu';
+  document.getElementById('tag1p').style.display='none';
+  document.getElementById('tag2p').style.display='none';
+  document.getElementById('cpuHandLabel').textContent='相手の持ち駒';
+  document.getElementById('playerHandLabel').textContent='持ち駒';
+  document.getElementById('titleOv').classList.remove('on');
+  try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
+  startFurigoma();
+}));
+document.getElementById('vsBtn').addEventListener('click',()=>{
+  gameMode='2p';
+  document.getElementById('tag1p').style.display='block';
+  document.getElementById('tag2p').style.display='block';
+  document.getElementById('cpuHandLabel').textContent='2Pの持ち駒';
+  document.getElementById('playerHandLabel').textContent='1Pの持ち駒';
+  document.getElementById('titleOv').classList.remove('on');
+  try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){}
+  startFurigoma();
+});
+function startFurigoma(){
+  const gen=gameGen;
+  const ov=document.getElementById('furiOv'); ov.classList.add('on');
+  const box=document.getElementById('furi'); box.innerHTML='';
+  const playerSente=Math.random()<0.5;
+  // majority decides: sente side gets >=3 歩
+  let faces=[]; const nFu=playerSente? 3+Math.floor(Math.random()*3) : Math.floor(Math.random()*3);
+  for(let i=0;i<5;i++) faces.push(i<nFu);
+  faces.sort(()=>Math.random()-0.5);
+  const tiles=[];
+  for(let i=0;i<5;i++){
+    const d=document.createElement('div'); d.className='tile';
+    d.innerHTML=`<div class="face">歩</div><div class="face to">と</div>`;
+    box.appendChild(d); tiles.push(d);
+  }
+  tiles.forEach((d,i)=>{ setTimeout(()=>d.classList.add('flip'), i*90); });
+  setTimeout(()=>{
+    if(gen!==gameGen) return;
+    tiles.forEach((d,i)=>{ d.style.transform=`rotateY(${faces[i]?0:180}deg)`; });
+    document.getElementById('furiTxt').textContent = gameMode==='2p'? (playerSente? '1Pが先手' : '2Pが先手') : (playerSente? 'あなたが先手' : '相手が先手');
+  },1900);
+  setTimeout(()=>{
+    if(gen!==gameGen) return;
+    ov.classList.remove('on'); busy=false; updateHUD();
+    if(!playerSente&&gameMode==='cpu') cpuTurn();
+  },2900);
+}
+
+// ---- main loop ----
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  const tdt = (performance.now()<hitstopUntil)? 0 : dt; // hitstop freezes motion, not rendering
+  if(tdt>0){ for(let i=tweens.length-1;i>=0;i--){ const tw=tweens[i]; tw.t+=tdt*1000; const k=Math.min(tw.t/tw.dur,1); tw.onUpdate(k); if(k>=1){ tweens.splice(i,1); tw.res(); } } }
+  updateFx(tdt);
+  updateSmoke(dt); // smoke keeps rising in real time, even through hitstop
+  updateBlastPhys(tdt);
+  flash.intensity*=Math.exp(-13*dt); if(flash.intensity<0.05) flash.intensity=0;
+  boardDip*=Math.exp(-7*dt); board.position.y=-0.15-boardDip;
+  const t=clock.elapsedTime;
+  for(const m of markers){ m.material.opacity=0.65+0.3*Math.sin(t*6); }
+  let sx=0,sy=0,sz=0;
+  if(shakeAmp>0.0004){ sx=(Math.random()*2-1)*shakeAmp; sy=(Math.random()*2-1)*shakeAmp*0.6; sz=(Math.random()*2-1)*shakeAmp*0.5;
+    camera.position.x+=sx; camera.position.y+=sy; camera.position.z+=sz; }
+  renderer.render(scene,camera);
+  camera.position.x-=sx; camera.position.y-=sy; camera.position.z-=sz;
+  shakeAmp*=Math.exp(-8*dt);
+}
+rebuildPieces(null);
+updateHUD();
+animate();
+</script>
+</body>
+</html>
