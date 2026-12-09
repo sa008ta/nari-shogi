@@ -389,6 +389,7 @@ function applyMove(st,m){
   // counts as captured, anything else is a plain capture
   const kingWhy=()=>{ const kb=fx.blast.find(b=>b.piece.t==='OU'&&(b.removed||b.piece.owner!==b.wasOwner));
     if(kb) return kb.removed? 'blast' : 'flip';
+    if(fx.destroyed.some(d=>d.t==='OU')) return 'beam';
     return 'capture'; };
   if(!kingPos(st,side)){ st.winner=1-side; st.endReason=kingWhy(); }
   else if(!kingPos(st,1-side)){ st.winner=side; st.endReason=kingWhy(); }
@@ -1419,15 +1420,16 @@ function endGame(winner){
   const sub = st.winner===null? `${st.plies}手・相手に合法手なし`
     : reason==='flip'? `${st.plies}手で王が寝返った`
     : reason==='blast'? `${st.plies}手で王が吹っ飛んだ`
+    : reason==='beam'? `${st.plies}手で王がビームに消えた`
     : `${st.plies}手で王を取った`;
   document.getElementById('resultTxt').textContent = head;
   document.getElementById('resultSub').textContent = sub;
   const modeLabel = gameMode==='2p'? '2P戦' : ({easy:'優しい',normal:'普通',hard:'難しい'})[difficulty];
   const text = (gameMode==='2p'
-    ? `能力開花！成り将棋【2P戦】${st.plies}手で${reason==='flip'?'王が寝返って':reason==='blast'?'王が吹っ飛んで':''}${winner===0?'1P':'2P'}の勝ち！`
+    ? `能力開花！成り将棋【2P戦】${st.plies}手で${reason==='flip'?'王が寝返って':reason==='blast'?'王が吹っ飛んで':reason==='beam'?'ビームが決まって':''}${winner===0?'1P':'2P'}の勝ち！`
     : (winner===0
-      ? `能力開花！成り将棋【${modeLabel}】${st.plies}手で${reason==='flip'?'王が寝返って勝ち！':reason==='blast'?'王が吹っ飛んで勝ち！':'王を取って勝ち！'}`
-      : `能力開花！成り将棋【${modeLabel}】${st.plies}手で${reason==='flip'?'王が寝返って負け…':reason==='blast'?'王が吹っ飛んで負け…':'王を取られた…'}`))
+      ? `能力開花！成り将棋【${modeLabel}】${st.plies}手で${reason==='flip'?'王が寝返って勝ち！':reason==='blast'?'王が吹っ飛んで勝ち！':reason==='beam'?'ビームで王を消して勝ち！':'王を取って勝ち！'}`
+      : `能力開花！成り将棋【${modeLabel}】${st.plies}手で${reason==='flip'?'王が寝返って負け…':reason==='blast'?'王が吹っ飛んで負け…':reason==='beam'?'ビームにやられた…':'王を取られた…'}`))
     + `\nhttps://sa008ta.github.io/nari-shogi/\n#成り将棋 #ブラウザゲーム #インディーゲーム`;
   lastResult={head,sub,text,intent:'https://twitter.com/intent/tweet?text='+encodeURIComponent(text)};
   document.getElementById('resultOv').classList.add('on');
