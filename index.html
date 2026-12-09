@@ -392,8 +392,17 @@ function applyMove(st,m){
 function evaluate(st,side){
   if(st.winner!==null) return st.winner===side ? 1000000 : -1000000;
   let s=0;
+  const kp=[kingPos(st,0),kingPos(st,1)];
   for(let y=0;y<6;y++) for(let x=0;x<5;x++){ const c=st.board[y][x]; if(!c) continue;
-    const v=VAL[c.t]+(c.pr?PROMO_BONUS[c.t]:0); s += c.owner===side? v : -v; }
+    let v=VAL[c.t]+(c.pr?PROMO_BONUS[c.t]:0);
+    // advancement: pieces pushed toward the enemy camp are worth more
+    const adv = c.owner===0? y : 5-y;
+    v += (c.t==='FU'||c.t==='KY')? adv*7 : adv*3;
+    // pressure: sitting next to the enemy king is worth a lot (and its mirror
+    // image punishes leaving your own king crowded by enemies)
+    const ek=kp[1-c.owner];
+    if(ek && c.t!=='OU'){ const d=Math.max(Math.abs(x-ek[0]),Math.abs(y-ek[1])); if(d===1) v+=34; else if(d===2) v+=12; }
+    s += c.owner===side? v : -v; }
   for(const o of [0,1]) for(const t of TYPES){ const n=st.hands[o][t]||0; if(n) s += (o===side?1:-1)*n*VAL[t]*0.85; }
   return s;
 }
@@ -402,8 +411,9 @@ function moveScore(st,m){
   for(const [sx,sy] of (m.sweep||[])){ const c=st.board[sy][sx]; if(c) s+=VAL[c.t]*10; }
   if(m.promote) s+=500; return s;
 }
+let negaBudget=0; // hard-mode node cap: keeps the worst think time bounded
 function negamax(st,depth,alpha,beta,side){
-  if(st.winner!==null || depth===0) return evaluate(st,side);
+  if(st.winner!==null || depth===0 || --negaBudget<0) return evaluate(st,side);
   const moves=genAllMoves(st,side);
   if(!moves.length) return -900000;
   moves.sort((a,b)=>moveScore(st,b)-moveScore(st,a));
@@ -482,15 +492,16 @@ function cpuChoose(st,side){
       const v=evaluate(ns,side); if(v>bestV){ bestV=v; bestM=m; } }
     if(bestM) return bestM;
   }
-  // HARD: depth-3 negamax, no blunders — picks the best move in the pool
+  // HARD: depth-4 negamax over the richer evaluation, no blunders
   if(difficulty==='hard'){
+    negaBudget=60000;
     let best=-Infinity; const scored=[];
     for(const m of pool){
       const ns=cloneState(st); ns.turn=side; applyMove(ns,m);
-      const v = ns.winner===side? 1000000 : -negamax(ns,2,-Infinity,Infinity,1-side);
+      const v = ns.winner===side? 1000000 : -negamax(ns,3,-Infinity,Infinity,1-side);
       scored.push({m,v}); if(v>best) best=v;
     }
-    const near=scored.filter(s=>s.v>=best-15);
+    const near=scored.filter(s=>s.v>=best-4);
     return near[Math.floor(Math.random()*near.length)].m;
   }
   // EASY / NORMAL: blunder chance and randomness width differ
