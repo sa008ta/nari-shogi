@@ -1718,7 +1718,7 @@ function exitOnline(msg){
   if(msg){ document.getElementById('titleOv').classList.remove('on'); document.getElementById('onlineOv').classList.add('on'); onlineMsg(msg); }
 }
 function fmtClock(sec){ sec=Math.max(0,Math.ceil(sec)); return '⏱'+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); }
-function enterOnlineGame(state,ck){
+function enterOnlineGame(state,ck,ceremony){
   stopOnlineLoops();
   gameMode='online'; st=state; clocks=ck; gameOver=false; busy=false; selected=null;
   camFlip = mySide===1; fitCamera();
@@ -1730,8 +1730,39 @@ function enterOnlineGame(state,ck){
   document.getElementById('surrenderBtn').style.display='block';
   clearMarkers(); rebuildPieces(null); updateHUD(); drawClocks();
   lsSet('nari_room', JSON.stringify({code:roomCode, side:mySide}));
+  if(ceremony && state.furi){ playOnlineFuri(state.furi); return; }
   pollTimer=setInterval(pollRoom,1400);
   clockTimer=setInterval(tickClock,250);
+}
+// the usual furigoma, shared result: tiles and sente were decided when the
+// guest joined and stored in the room, so both screens flip identically
+function playOnlineFuri(faces){
+  busy=true;
+  const gen=gameGen;
+  const ov=document.getElementById('furiOv'); ov.classList.add('on');
+  const box=document.getElementById('furi'); box.innerHTML='';
+  const tiles=[];
+  for(let i=0;i<5;i++){
+    const d=document.createElement('div'); d.className='tile';
+    d.innerHTML=`<div class="face">歩</div><div class="face to">と</div>`;
+    box.appendChild(d); tiles.push(d);
+  }
+  tiles.forEach((d,i)=>{ setTimeout(()=>d.classList.add('flip'), i*90); });
+  setTimeout(()=>{
+    if(gen!==gameGen) return;
+    tiles.forEach((d,i)=>{ d.style.transform=`rotateY(${faces[i]?0:180}deg)`; });
+    document.getElementById('furiTxt').textContent = st.turn===mySide? 'あなたが先手' : '相手が先手';
+  },1900);
+  setTimeout(async()=>{
+    if(gen!==gameGen) return;
+    ov.classList.remove('on'); busy=false; updateHUD();
+    // the clock starts when the ceremony ends; the host stamps it into the
+    // room so both clients share one turnAt
+    clocks.turnAt=Date.now();
+    if(mySide===0){ try{ await sbSend('PATCH','shogi_rooms?code=eq.'+roomCode,{clocks}); }catch(e){} }
+    pollTimer=setInterval(pollRoom,1400);
+    clockTimer=setInterval(tickClock,250);
+  },2900);
 }
 function drawClocks(){
   if(gameMode!=='online') return;
@@ -1841,7 +1872,7 @@ function showWaitScreen(){
     try{ const rows=await sbGet('shogi_rooms?code=eq.'+roomCode+'&select=*'); const row=rows[0];
       if(!row){ exitOnline('部屋が見つかりませんでした'); return; }
       if(Date.now()>Date.parse(row.expires_at)){ exitOnline('部屋の30分が過ぎました'); return; }
-      if(row.status==='playing'&&row.state){ enterOnlineGame(row.state,row.clocks); }
+      if(row.status==='playing'&&row.state){ enterOnlineGame(row.state,row.clocks,true); }
     }catch(e){}
   },1800);
 }
@@ -1854,14 +1885,20 @@ async function joinRoom(code){
   if(Date.now()>Date.parse(row.expires_at)){ onlineMsg('部屋の30分が過ぎました'); return; }
   if(row.status!=='waiting'){ onlineMsg('その部屋は対戦中です'); return; }
   if(row.host_pid===myPid){ onlineMsg('自分の部屋です'); return; }
-  const st0=newState(); st0.turn=Math.random()<0.5?0:1; // furigoma result, decided by the guest joining
+  const st0=newState();
+  // furigoma, as usual: majority 歩 = the host (side 0) is sente
+  const hostSente=Math.random()<0.5; st0.turn=hostSente?0:1;
+  const nFu=hostSente? 3+Math.floor(Math.random()*3) : Math.floor(Math.random()*3);
+  const faces=[]; for(let i=0;i<5;i++) faces.push(i<nFu);
+  faces.sort(()=>Math.random()-0.5);
+  st0.furi=faces;
   const ck={reserve:[60,60], auto:[0,0], turnAt:Date.now()};
   try{
     const upd=await sbSend('PATCH','shogi_rooms?code=eq.'+code+'&status=eq.waiting',{guest_pid:myPid, status:'playing', state:st0, clocks:ck, plies:0});
     if(!upd.length){ onlineMsg('先に他の人が入りました'); return; }
   }catch(e){ onlineMsg('通信に失敗しました'); return; }
   roomCode=code; mySide=1;
-  enterOnlineGame(st0,ck);
+  enterOnlineGame(st0,ck,true);
 }
 async function myLiveRoom(){
   const saved=lsGet('nari_room'); if(!saved) return null;
