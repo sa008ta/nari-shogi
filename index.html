@@ -437,16 +437,13 @@ function kingPos(st,side){
 // captured square — so those moves are pre-filtered on king-adjacency too.
 // Every candidate is verified with applyMove.
 function kingThreatened(st,side){
+  // "Check" means the king is CERTAINLY taken next move: a direct capture or
+  // a beam shot. Blast outcomes are coin flips (random landing, 50% flip), so
+  // a blast that MIGHT blow the king away never counts as check.
   const kp=kingPos(st,side); if(!kp) return true; // king already gone
   const atk=1-side;
   for(const m of genAllMoves(st,atk)){
-    let hits=(m.to[0]===kp[0]&&m.to[1]===kp[1]);
-    if(!hits && m.from){
-      const mp=st.board[m.from[1]][m.from[0]];
-      if(mp && mp.pr && (mp.t==='GIN'||mp.t==='KIN') && st.board[m.to[1]][m.to[0]]
-         && Math.max(Math.abs(m.to[0]-kp[0]),Math.abs(m.to[1]-kp[1]))<=1) hits=true;
-    }
-    if(!hits) continue;
+    if(!(m.to[0]===kp[0]&&m.to[1]===kp[1])) continue;
     const ns=cloneState(st); ns.turn=atk; applyMove(ns,m);
     if(ns.winner===atk) return true;
   }
