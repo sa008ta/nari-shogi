@@ -50,6 +50,13 @@
   #tag2p { top:112px; }
   #tag1p { bottom:118px; }
   .overlay { position:fixed; inset:0; z-index:10; display:none; flex-direction:column; align-items:center; justify-content:center; gap:18px; background:rgba(15,8,3,.72); color:#fff; text-align:center; padding:20px; }
+  #createOpts, #joinOpts { display:none; flex-direction:column; align-items:center; gap:12px; }
+  #clockBar { position:fixed; top:calc(88px + env(safe-area-inset-top)); left:0; right:0; z-index:6; display:flex; justify-content:center; gap:14px; pointer-events:none; font-size:13px; font-weight:800; color:#fff; }
+  #clockBar span { background:rgba(20,12,6,.8); border-radius:999px; padding:4px 12px; }
+  #clockBar span.low { background:rgba(160,22,6,.9); }
+  #surrenderBtn { position:fixed; right:10px; bottom:calc(64px + env(safe-area-inset-bottom)); z-index:7; background:rgba(20,12,6,.85); color:#ffb3a0; border:1px solid rgba(255,140,100,.5); border-radius:999px; padding:7px 16px; font-size:14px; font-weight:800; font-family:inherit; }
+  .roomrow { display:flex; justify-content:space-between; align-items:center; gap:10px; background:rgba(42,28,14,.9); border:1px solid #8a6a3a; border-radius:12px; padding:10px 14px; margin-bottom:8px; color:#fff; font-weight:800; }
+  .roomrow button { background:#ffd94a; color:#3a2408; border:none; border-radius:8px; padding:6px 14px; font-weight:900; font-family:inherit; }
   .overlay.on { display:flex; }
   .ttl { font-size:40px; font-weight:900; letter-spacing:.04em; text-shadow:0 3px 0 rgba(0,0,0,.4); }
   .sub { font-size:16px; font-weight:700; opacity:.92; line-height:1.7; }
@@ -119,6 +126,8 @@
   <div class="sub">成ると駒が特殊能力を持つ将棋。<br>王を取った方が勝ち。</div>
   <button class="bigbtn" id="startBtn">CPU戦</button>
   <button class="bigbtn sub2" id="vsBtn">2P戦</button>
+  <button class="bigbtn sub2" id="onlineBtn">オンライン対戦</button>
+  <button class="bigbtn sub2" id="resumeBtn" style="display:none">対戦に復帰</button>
   <div class="diffrow" id="diffRow" style="display:none">
     <button class="diff" data-d="easy">優しい</button>
     <button class="diff" data-d="normal">普通</button>
@@ -126,6 +135,39 @@
   </div>
   <button class="diff" id="backBtn" style="display:none">戻る</button>
 </div>
+
+<div class="overlay" id="onlineOv">
+  <div class="sub" style="font-size:22px;font-weight:900">オンライン対戦</div>
+  <button class="bigbtn" id="roomCreateBtn">部屋を作る</button>
+  <div id="createOpts" style="display:none">
+    <input id="passInput" type="text" placeholder="合言葉（任意）" maxlength="12" style="font-size:16px;padding:10px;border-radius:10px;border:1px solid #8a6a3a;background:#2a1c0e;color:#fff;text-align:center">
+    <label style="color:#e8d9b0;font-size:14px"><input type="checkbox" id="publicChk" checked> ルーム一覧に載せる</label>
+    <button class="bigbtn" id="createGoBtn">作成</button>
+  </div>
+  <button class="bigbtn sub2" id="roomJoinBtn">コードで入る</button>
+  <div id="joinOpts" style="display:none">
+    <input id="codeInput" type="text" placeholder="部屋コード" maxlength="6" style="font-size:16px;padding:10px;border-radius:10px;border:1px solid #8a6a3a;background:#2a1c0e;color:#fff;text-align:center;text-transform:uppercase">
+    <input id="joinPassInput" type="text" placeholder="合言葉" maxlength="12" style="font-size:16px;padding:10px;border-radius:10px;border:1px solid #8a6a3a;background:#2a1c0e;color:#fff;text-align:center">
+    <button class="bigbtn" id="joinGoBtn">入る</button>
+  </div>
+  <button class="bigbtn sub2" id="roomListBtn">ルーム一覧</button>
+  <div id="roomList" style="display:none;max-height:38vh;overflow-y:auto;width:min(88vw,340px)"></div>
+  <div class="sub" id="onlineMsg"></div>
+  <button class="diff" id="onlineBackBtn">戻る</button>
+</div>
+
+<div class="overlay" id="waitOv">
+  <div class="sub" style="font-size:20px;font-weight:900">対戦相手を待っています</div>
+  <div id="waitCode" style="font-size:44px;font-weight:900;letter-spacing:.18em;color:#ffd94a"></div>
+  <button class="bigbtn" id="shareRoomBtn">共有</button>
+  <div class="sub">部屋は30分で消えます</div>
+  <button class="diff" id="waitCancelBtn">やめる</button>
+</div>
+
+<div id="clockBar" style="display:none">
+  <span id="clockOpp"></span><span id="clockTurn"></span><span id="clockMe"></span>
+</div>
+<button id="surrenderBtn" style="display:none">降参</button>
 
 <div class="overlay" id="furiOv">
   <div class="sub" style="font-size:20px;font-weight:900">振り駒</div>
@@ -464,7 +506,9 @@ function kingThreatened(st,side){
 // shuffling. History resets when a new game starts (plies drops).
 const cpuHist=new Map(); let cpuHistPlies=-1;
 let difficulty='normal'; // 'easy' | 'normal' | 'hard' — set from the title screen
-let gameMode='cpu'; // 'cpu' | '2p' (same-device offline versus)
+let gameMode='cpu'; // 'cpu' | '2p' (same-device offline versus) | 'online'
+let mySide=0; // online: which side this device plays (0 = host, 1 = guest)
+function inputLocked(){ return gameMode==='cpu'? st.turn!==0 : gameMode==='online'? st.turn!==mySide : false; }
 function posHash(st){
   let h=st.turn+'|';
   for(let y=0;y<6;y++) for(let x=0;x<5;x++){ const c=st.board[y][x]; h+= c? c.t+(c.pr?'*':'')+c.owner : '..'; }
@@ -534,10 +578,11 @@ renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x241708);
 scene.fog=new THREE.Fog(0x241708,26,44);
 const camera=new THREE.PerspectiveCamera(42,1,0.1,100);
+let camFlip=false; // online guest (side 1) views the board from the far side
 function fitCamera(){
   const w=innerWidth,h=innerHeight; renderer.setSize(w,h); camera.aspect=w/h;
   const d = camera.aspect<0.75 ? 16.5 : camera.aspect<1.05 ? 13.5 : 11.8;
-  camera.position.set(0,d*0.82,d*0.60); camera.lookAt(0,0,0.25); camera.updateProjectionMatrix();
+  camera.position.set(0,d*0.82,d*0.60*(camFlip?-1:1)); camera.lookAt(0,0,0.25); camera.updateProjectionMatrix();
 }
 addEventListener('resize',fitCamera); fitCamera();
 // zoom guards: once the in-app viewer zooms there is no way back, so block
@@ -1312,12 +1357,19 @@ function syncChips(){
       el.appendChild(b);
     }
   };
+  if(gameMode==='online'){
+    mk(mySide,document.getElementById('playerChips'),true);
+    mk(1-mySide,document.getElementById('cpuChips'),false);
+    return;
+  }
   mk(1,document.getElementById('cpuChips'),gameMode==='2p');
   mk(0,document.getElementById('playerChips'),true);
 }
 function updateHUD(){
   if(gameOver) return;
-  turnPill.innerHTML = gameMode==='2p'? (st.turn===0? '1Pの番' : '2Pの番') : (st.turn===0? 'あなたの番' : '相手の番');
+  turnPill.innerHTML = gameMode==='2p'? (st.turn===0? '1Pの番' : '2Pの番')
+    : gameMode==='online'? (st.turn===mySide? 'あなたの番' : '相手の番')
+    : (st.turn===0? 'あなたの番' : '相手の番');
   if(selected&&selected.kind==='board'){
     const c=st.board[selected.y][selected.x];
     if(c&&c.pr) abilityEl.innerHTML=`<span>${ABILITY[c.t][0]}：${ABILITY[c.t][1]}</span>`; else abilityEl.innerHTML='';
@@ -1333,7 +1385,7 @@ function selectBoard(x,y){
   showMarkers(selected.moves); updateHUD();
 }
 function selectDrop(t){
-  if(busy||gameOver||(gameMode==='cpu'&&st.turn!==0)) return;
+  if(busy||gameOver||inputLocked()) return;
   if(!(st.hands[st.turn][t]>0)) return;
   if(selected&&selected.kind==='drop'&&selected.type===t){ deselect(); return; }
   selected={kind:'drop',type:t,moves:dropMoves(st,st.turn).filter(m=>m.drop===t)};
@@ -1342,7 +1394,7 @@ function selectDrop(t){
 
 // perform a move (human or cpu) with the matching animation; returns promise.
 // Logic is applied first; st.lastFx tells the view what to animate.
-async function doMove(m,owner){
+async function doMove(m,owner,remote){
   const gen=gameGen;
   busy=true; deselect();
   let movingMesh=null, fromPos, toPos=sqPos(m.to[0],m.to[1]);
@@ -1357,7 +1409,8 @@ async function doMove(m,owner){
   const destMesh = (!m.drop && !m.beam && st.board[m.to[1]][m.to[0]]) ? pieceMeshes.get(key(m.to[0],m.to[1])) : null;
   const beamMesh = m.beam ? pieceMeshes.get(key(m.to[0],m.to[1])) : null;
   const wasCapture = !!destMesh;
-  applyMove(st,m);
+  if(remote){ st = remote.state; st.lastFx = remote.fx; } // online: the mover's resulting state + fx are authoritative (blast randomness must not be re-rolled here)
+  else applyMove(st,m);
   const fx=st.lastFx||{captured:[],charred:[],blast:[],newHoles:[]};
   if(m.beam){
     await animateBeam(fromPos,toPos,beamMesh,m.to[0],m.to[1]);
@@ -1376,6 +1429,7 @@ async function doMove(m,owner){
   if(movingMesh){ scene.remove(movingMesh); }
   rebuildPieces(null);
   updateHUD();
+  if(gameMode==='online' && !remote) pushRoomMove(m,fx); // publish my resulting state (win or not) before any local result flow
   if(st.winner!==null){
     // a king decided by the blast gets its headline before the result
     const kb=(fx.blast||[]).find(b=>b.piece.t==='OU'&&(b.removed||b.piece.owner!==b.wasOwner));
@@ -1430,21 +1484,28 @@ function showOute(threatened){
 let lastResult={head:'',sub:'',text:''};
 function endGame(winner){
   gameOver=true; busy=true;
-  const head = gameMode==='2p'? (winner===0? '1Pの勝ち！':'2Pの勝ち！') : (winner===0? '勝ち！':'負け…');
+  if(gameMode==='online') stopOnlineLoops();
+  const mine = winner===mySide;
+  const head = gameMode==='2p'? (winner===0? '1Pの勝ち！':'2Pの勝ち！')
+    : gameMode==='online'? (mine? '勝ち！':'負け…')
+    : (winner===0? '勝ち！':'負け…');
   const reason = st.endReason||'capture';
-  const sub = st.winner===null? `${st.plies}手・相手に合法手なし`
+  const sub = reason==='surrender'? (gameMode==='online' ? (mine? '相手が降参した' : '降参した') : '降参で決着')
+    : reason==='timeup'? '自動手3回で時間切れ'
+    : st.winner===null? `${st.plies}手・相手に合法手なし`
     : reason==='flip'? `${st.plies}手で王が寝返った`
     : reason==='blast'? `${st.plies}手で王が吹っ飛んだ`
     : reason==='beam'? `${st.plies}手で王がビームに消えた`
     : `${st.plies}手で王を取った`;
   document.getElementById('resultTxt').textContent = head;
   document.getElementById('resultSub').textContent = sub;
-  const modeLabel = gameMode==='2p'? '2P戦' : ({easy:'優しい',normal:'普通',hard:'難しい'})[difficulty];
+  const modeLabel = gameMode==='2p'? '2P戦' : gameMode==='online'? 'オンライン' : ({easy:'優しい',normal:'普通',hard:'難しい'})[difficulty];
+  const iWin = gameMode==='online'? mine : winner===0;
   const text = (gameMode==='2p'
     ? `能力開花！成り将棋【2P戦】${st.plies}手で${reason==='flip'?'王が寝返って':reason==='blast'?'王が吹っ飛んで':reason==='beam'?'ビームが決まって':''}${winner===0?'1P':'2P'}の勝ち！`
-    : (winner===0
-      ? `能力開花！成り将棋【${modeLabel}】${st.plies}手で${reason==='flip'?'王が寝返って勝ち！':reason==='blast'?'王が吹っ飛んで勝ち！':reason==='beam'?'ビームで王を消して勝ち！':'王を取って勝ち！'}`
-      : `能力開花！成り将棋【${modeLabel}】${st.plies}手で${reason==='flip'?'王が寝返って負け…':reason==='blast'?'王が吹っ飛んで負け…':reason==='beam'?'ビームにやられた…':'王を取られた…'}`))
+    : (iWin
+      ? `能力開花！成り将棋【${modeLabel}】${st.plies}手で${reason==='flip'?'王が寝返って勝ち！':reason==='blast'?'王が吹っ飛んで勝ち！':reason==='beam'?'ビームで王を消して勝ち！':reason==='surrender'?'相手が降参して勝ち！':reason==='timeup'?'相手の自動手3回で勝ち！':'王を取って勝ち！'}`
+      : `能力開花！成り将棋【${modeLabel}】${st.plies}手で${reason==='flip'?'王が寝返って負け…':reason==='blast'?'王が吹っ飛んで負け…':reason==='beam'?'ビームにやられた…':reason==='surrender'?'降参した…':reason==='timeup'?'自動手3回で負け…':'王を取られた…'}`))
     + `\nhttps://sa008ta.github.io/nari-shogi/\n#成り将棋 #ブラウザゲーム #インディーゲーム`;
   lastResult={head,sub,text,intent:'https://twitter.com/intent/tweet?text='+encodeURIComponent(text)};
   document.getElementById('resultOv').classList.add('on');
@@ -1455,17 +1516,17 @@ function markerTap(x,y){
   if(!selected) return;
   const cand=selected.moves.filter(m=>m.to[0]===x&&m.to[1]===y);
   if(!cand.length) return;
-  if(cand.length===1){ doMove(cand[0],0); return; }
+  if(cand.length===1){ doMove(cand[0],st.turn); return; }
   const pm=cand.find(m=>m.promote), nm=cand.find(m=>!m.promote);
   if(pm&&nm){ pendingPromo={pm,nm}; document.getElementById('promoOv').classList.add('on'); }
-  else doMove(cand[0],0);
+  else doMove(cand[0],st.turn);
 }
 // ---- input ----
 const ray=new THREE.Raycaster(), ptr=new THREE.Vector2();
 let downAt=0;
 canvas.addEventListener('pointerdown',e=>{ downAt=Date.now(); });
 canvas.addEventListener('pointerup',e=>{
-  if(Date.now()-downAt>400 || busy || gameOver || (gameMode==='cpu'&&st.turn!==0)) return;
+  if(Date.now()-downAt>400 || busy || gameOver || inputLocked()) return;
   ptr.x=(e.clientX/innerWidth)*2-1; ptr.y=-(e.clientY/innerHeight)*2+1;
   ray.setFromCamera(ptr,camera);
   const targets=[...markers];
@@ -1487,12 +1548,15 @@ canvas.addEventListener('pointerup',e=>{
   }
   if(ud.kind==='stand'&&ud.owner===st.turn){ selectDrop(ud.type); return; }
 });
-document.getElementById('promoYes').addEventListener('click',()=>{ document.getElementById('promoOv').classList.remove('on'); if(pendingPromo){ const m=pendingPromo.pm; pendingPromo=null; doMove(m,0); } });
-document.getElementById('promoNo').addEventListener('click',()=>{ document.getElementById('promoOv').classList.remove('on'); if(pendingPromo){ const m=pendingPromo.nm; pendingPromo=null; doMove(m,0); } });
+document.getElementById('promoYes').addEventListener('click',()=>{ document.getElementById('promoOv').classList.remove('on'); if(pendingPromo){ const m=pendingPromo.pm; pendingPromo=null; doMove(m,st.turn); } });
+document.getElementById('promoNo').addEventListener('click',()=>{ document.getElementById('promoOv').classList.remove('on'); if(pendingPromo){ const m=pendingPromo.nm; pendingPromo=null; doMove(m,st.turn); } });
 // ---- もう一局: full in-page reset (no reload — the in-app viewer can't
 // reliably reload, which is why the old button appeared dead) ----
 function resetGame(){
   gameGen++; // invalidate any pending cpu turn / furigoma timers of the old game
+  stopOnlineLoops(); camFlip=false; fitCamera();
+  document.getElementById('clockBar').style.display='none';
+  document.getElementById('surrenderBtn').style.display='none';
   // settle in-flight animation work so nothing keeps running into the new game
   for(const tw of tweens) tw.res();
   tweens.length=0;
@@ -1550,7 +1614,7 @@ document.getElementById('shareImgBtn').addEventListener('click',()=>{
     g.fillStyle=grad; g.fillRect(0,S*0.62,S,S*0.38);
     g.textAlign='center'; g.fillStyle='#ffd94d';
     g.font='900 92px "Hiragino Sans","Noto Sans JP",sans-serif';
-    g.fillText('成り将棋 '+(gameMode==='2p'? '2P戦' : ({easy:'優しい',normal:'普通',hard:'難しい'})[difficulty]), S/2, S*0.80);
+    g.fillText('成り将棋 '+(gameMode==='2p'? '2P戦' : gameMode==='online'? 'オンライン' : ({easy:'優しい',normal:'普通',hard:'難しい'})[difficulty]), S/2, S*0.80);
     g.fillStyle='#fff'; g.font='900 84px "Hiragino Sans","Noto Sans JP",sans-serif';
     g.fillText(lastResult.head, S/2, S*0.895);
     g.fillStyle='#e8cf9f'; g.font='700 44px "Hiragino Sans","Noto Sans JP",sans-serif';
@@ -1633,6 +1697,236 @@ function startFurigoma(){
     if(!playerSente&&gameMode==='cpu') cpuTurn();
   },2900);
 }
+
+// ================= ONLINE (room match via Supabase) =================
+// Design: the room + position live in the DB, never in the page, so leaving
+// for X (or closing the page) cannot kill the room; reopening resumes it.
+// Clocks: 10s free per turn, overtime drains a 60s reserve; past the
+// deadline a random legal move is auto-played, and 3 auto-moves lose.
+const SBASE='https://nxgrnpacdfvjmjkdevyp.supabase.co';
+const SKEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54Z3JucGFjZGZ2am1qa2RldnlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNDQ4OTksImV4cCI6MjExMTgyMDg5OX0._LknOqCYTJqqvtnSyjoL2l04yoSg1w3GHyh-wbYRDtk';
+const SH={apikey:SKEY, Authorization:'Bearer '+SKEY, 'Content-Type':'application/json'};
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){} }
+let myPid=lsGet('nari_pid'); if(!myPid){ myPid='p'+Math.random().toString(36).slice(2,10); lsSet('nari_pid',myPid); }
+let roomCode=null, clocks={reserve:[60,60], auto:[0,0], turnAt:0};
+let pollTimer=null, clockTimer=null, waitTimer=null, claiming=false;
+async function sbGet(path){ const r=await fetch(SBASE+'/rest/v1/'+path,{headers:SH}); if(!r.ok) throw new Error('get '+r.status); return r.json(); }
+async function sbSend(method,path,body,extra){ const r=await fetch(SBASE+'/rest/v1/'+path,{method,headers:{...SH,Prefer:'return=representation',...(extra||{})},body:body?JSON.stringify(body):undefined}); if(!r.ok) throw new Error(method+' '+r.status); return r.json(); }
+function stopOnlineLoops(){ for(const t of [pollTimer,clockTimer,waitTimer]) if(t) clearInterval(t); pollTimer=clockTimer=waitTimer=null; }
+function onlineMsg(t){ document.getElementById('onlineMsg').textContent=t||''; }
+function exitOnline(msg){
+  stopOnlineLoops(); lsSet('nari_room',null); roomCode=null;
+  resetGame();
+  if(msg){ document.getElementById('titleOv').classList.remove('on'); document.getElementById('onlineOv').classList.add('on'); onlineMsg(msg); }
+}
+function fmtClock(sec){ sec=Math.max(0,Math.ceil(sec)); return '⏱'+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); }
+function enterOnlineGame(state,ck){
+  stopOnlineLoops();
+  gameMode='online'; st=state; clocks=ck; gameOver=false; busy=false; selected=null;
+  camFlip = mySide===1; fitCamera();
+  document.getElementById('cpuHandLabel').textContent='相手の持ち駒';
+  document.getElementById('playerHandLabel').textContent='持ち駒';
+  document.getElementById('tag1p').style.display='none'; document.getElementById('tag2p').style.display='none';
+  for(const id of ['titleOv','onlineOv','waitOv','resultOv']) document.getElementById(id).classList.remove('on');
+  document.getElementById('clockBar').style.display='flex';
+  document.getElementById('surrenderBtn').style.display='block';
+  clearMarkers(); rebuildPieces(null); updateHUD(); drawClocks();
+  lsSet('nari_room', JSON.stringify({code:roomCode, side:mySide}));
+  pollTimer=setInterval(pollRoom,1400);
+  clockTimer=setInterval(tickClock,250);
+}
+function drawClocks(){
+  if(gameMode!=='online') return;
+  const now=Date.now(), side=st.turn, el=(now-clocks.turnAt)/1000;
+  const freeLeft=Math.max(0,10-el), over=Math.max(0,el-10);
+  const eff=[clocks.reserve[0],clocks.reserve[1]]; eff[side]=Math.max(0,eff[side]-over);
+  const me=document.getElementById('clockMe'), op=document.getElementById('clockOpp'), tn=document.getElementById('clockTurn');
+  me.textContent='あなた '+fmtClock(eff[mySide])+(clocks.auto[mySide]? ' 自動'+clocks.auto[mySide]:'');
+  op.textContent='相手 '+fmtClock(eff[1-mySide])+(clocks.auto[1-mySide]? ' 自動'+clocks.auto[1-mySide]:'');
+  me.classList.toggle('low', eff[mySide]<=10); op.classList.toggle('low', eff[1-mySide]<=10);
+  tn.textContent = side===mySide? (freeLeft>0? 'あと'+Math.ceil(freeLeft)+'秒' : '持ち時間から消費中') : '相手の番';
+}
+function tickClock(){
+  if(gameMode!=='online'||gameOver) return;
+  drawClocks();
+  const side=st.turn, deadline=clocks.turnAt+(10+clocks.reserve[side])*1000;
+  if(Date.now()>deadline+400 && !busy) claimAutoMove();
+}
+// publish the state after my move (called from doMove for non-remote moves)
+async function pushRoomMove(m,fx){
+  if(!roomCode) return;
+  const mover=1-st.turn, now=Date.now();
+  const el=(now-clocks.turnAt)/1000, over=Math.max(0,el-10);
+  clocks.reserve[mover]=Math.max(0,clocks.reserve[mover]-over);
+  clocks.turnAt=now;
+  const body={state:st, clocks, plies:st.plies, last_move:m, last_fx:fx||null, status: st.winner!==null? 'done':'playing'};
+  try{ await sbSend('PATCH','shogi_rooms?code=eq.'+roomCode,body); }
+  catch(e){ setTimeout(()=>{ sbSend('PATCH','shogi_rooms?code=eq.'+roomCode,body).catch(()=>{}); },1000); }
+  drawClocks();
+}
+async function pollRoom(){
+  if(!roomCode||gameOver) return;
+  let rows; try{ rows=await sbGet('shogi_rooms?code=eq.'+roomCode+'&select=*'); }catch(e){ return; }
+  const row=rows[0];
+  if(!row){ exitOnline('部屋が見つかりませんでした'); return; }
+  if(Date.now()>Date.parse(row.expires_at) && row.status!=='done'){ exitOnline('部屋の30分が過ぎました'); return; }
+  if(row.status==='done' && row.state){
+    if(row.plies>st.plies && row.last_move){ clocks=row.clocks; await doMove(row.last_move, 1-mySide, {state:row.state, fx:row.last_fx}); }
+    else if(!gameOver){ st=row.state; rebuildPieces(null); endGame(st.winner); }
+    return;
+  }
+  if(row.plies>st.plies && row.last_move && !busy){
+    clocks=row.clocks;
+    doMove(row.last_move, 1-mySide, {state:row.state, fx:row.last_fx});
+  } else if(row.clocks && row.clocks.turnAt!==clocks.turnAt && row.plies===st.plies){
+    clocks=row.clocks; // clocks moved without a move (auto-move claim bookkeeping)
+  }
+}
+// deadline passed: one of the two clients claims and plays a random legal
+// move for the stalled side; 3 claims against the same side end the game
+async function claimAutoMove(){
+  if(claiming||!roomCode||gameOver) return; claiming=true;
+  try{
+    const rows=await sbGet('shogi_rooms?code=eq.'+roomCode+'&select=*');
+    const row=rows[0]; if(!row||row.status!=='playing') return;
+    if(row.plies!==st.plies || row.clocks.turnAt!==clocks.turnAt) return; // someone already moved
+    const side=row.state.turn, ck=JSON.parse(JSON.stringify(row.clocks));
+    ck.auto[side]++;
+    if(ck.auto[side]>=3){
+      const fin=JSON.parse(JSON.stringify(row.state)); fin.winner=1-side; fin.endReason='timeup';
+      const upd=await sbSend('PATCH','shogi_rooms?code=eq.'+roomCode+'&plies=eq.'+row.plies,{state:fin, clocks:ck, status:'done'});
+      if(upd.length){ st=fin; clocks=ck; lsSet('nari_room',null); endGame(1-side); }
+      return;
+    }
+    const moves=genAllMoves(row.state, side);
+    if(!moves.length){
+      const fin=JSON.parse(JSON.stringify(row.state)); fin.winner=1-side;
+      const upd=await sbSend('PATCH','shogi_rooms?code=eq.'+roomCode+'&plies=eq.'+row.plies,{state:fin, clocks:ck, status:'done'});
+      if(upd.length){ st=fin; clocks=ck; lsSet('nari_room',null); endGame(1-side); }
+      return;
+    }
+    st=JSON.parse(JSON.stringify(row.state)); clocks=ck; rebuildPieces(null);
+    const m=moves[Math.floor(Math.random()*moves.length)];
+    // expand promotion choice randomly for forced-choice moves
+    const ex=expandPromo(st,[m]); const pick=ex[Math.floor(Math.random()*ex.length)];
+    await doMove(pick, side); // settle publishes via pushRoomMove (charges the drained reserve, sets the new turnAt)
+  }catch(e){} finally{ claiming=false; }
+}
+async function surrender(){
+  if(gameMode!=='online'||gameOver||!roomCode) return;
+  if(!confirm('降参しますか？')) return;
+  const fin=JSON.parse(JSON.stringify(st)); fin.winner=1-mySide; fin.endReason='surrender';
+  try{ await sbSend('PATCH','shogi_rooms?code=eq.'+roomCode+'&plies=eq.'+st.plies,{state:fin, status:'done'}); }catch(e){}
+  st=fin; lsSet('nari_room',null); endGame(1-mySide);
+}
+function genRoomCode(){ const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s=''; for(let i=0;i<6;i++) s+=A[Math.floor(Math.random()*A.length)]; return s; }
+async function createRoom(){
+  const pass=document.getElementById('passInput').value.trim()||null;
+  const pub=document.getElementById('publicChk').checked;
+  onlineMsg('部屋を作っています…');
+  for(let i=0;i<6;i++){
+    const code=genRoomCode();
+    try{
+      await sbSend('POST','shogi_rooms',{code, pass, is_public:pub, host_pid:myPid, status:'waiting', plies:0, expires_at:new Date(Date.now()+30*60000).toISOString()});
+      roomCode=code; mySide=0;
+      document.getElementById('onlineOv').classList.remove('on');
+      document.getElementById('waitCode').textContent=code;
+      document.getElementById('waitOv').classList.add('on');
+      waitTimer=setInterval(async()=>{
+        try{ const rows=await sbGet('shogi_rooms?code=eq.'+roomCode+'&select=*'); const row=rows[0];
+          if(!row){ exitOnline('部屋が見つかりませんでした'); return; }
+          if(Date.now()>Date.parse(row.expires_at)){ exitOnline('部屋の30分が過ぎました'); return; }
+          if(row.status==='playing'&&row.state){ enterOnlineGame(row.state,row.clocks); }
+        }catch(e){}
+      },1800);
+      return;
+    }catch(e){ if(i===5) onlineMsg('作れませんでした。もう一度お試しください'); }
+  }
+}
+async function joinRoom(code,pass){
+  code=(code||'').trim().toUpperCase(); if(!code) return;
+  onlineMsg('部屋を探しています…');
+  let rows; try{ rows=await sbGet('shogi_rooms?code=eq.'+code+'&select=*'); }catch(e){ onlineMsg('通信に失敗しました'); return; }
+  const row=rows[0];
+  if(!row){ onlineMsg('部屋が見つかりません'); return; }
+  if(Date.now()>Date.parse(row.expires_at)){ onlineMsg('部屋の30分が過ぎました'); return; }
+  if(row.status!=='waiting'){ onlineMsg('その部屋は対戦中です'); return; }
+  if(row.host_pid===myPid){ onlineMsg('自分の部屋です'); return; }
+  if(row.pass && row.pass!==pass){ onlineMsg('合言葉が違います'); return; }
+  const st0=newState(); st0.turn=Math.random()<0.5?0:1; // furigoma result, decided by the guest joining
+  const ck={reserve:[60,60], auto:[0,0], turnAt:Date.now()};
+  try{
+    const upd=await sbSend('PATCH','shogi_rooms?code=eq.'+code+'&status=eq.waiting',{guest_pid:myPid, status:'playing', state:st0, clocks:ck, plies:0});
+    if(!upd.length){ onlineMsg('先に他の人が入りました'); return; }
+  }catch(e){ onlineMsg('通信に失敗しました'); return; }
+  roomCode=code; mySide=1;
+  enterOnlineGame(st0,ck);
+}
+async function loadRoomList(){
+  const box=document.getElementById('roomList'); box.style.display='block'; box.innerHTML='<div class="sub">読み込み中…</div>';
+  try{
+    const now=new Date().toISOString();
+    const rows=await sbGet('shogi_rooms?status=eq.waiting&is_public=eq.true&expires_at=gt.'+encodeURIComponent(now)+'&order=created_at.desc&limit=20&select=code,pass,created_at,expires_at');
+    if(!rows.length){ box.innerHTML='<div class="sub">待機中の部屋はありません</div>'; return; }
+    box.innerHTML='';
+    for(const r of rows){
+      const left=Math.max(0,Math.round((Date.parse(r.expires_at)-Date.now())/60000));
+      const d=document.createElement('div'); d.className='roomrow';
+      d.innerHTML=`<span>${r.code}${r.pass?' 🔒':''} ・ あと${left}分</span>`;
+      const b=document.createElement('button'); b.textContent='入る';
+      b.addEventListener('click',()=>{
+        document.getElementById('codeInput').value=r.code;
+        document.getElementById('joinOpts').style.display='flex';
+        if(r.pass) onlineMsg('合言葉を入れて「入る」を押してください'); else joinRoom(r.code,'');
+      });
+      d.appendChild(b); box.appendChild(d);
+    }
+  }catch(e){ box.innerHTML='<div class="sub">読み込めませんでした</div>'; }
+}
+async function checkResume(){
+  const saved=lsGet('nari_room'); if(!saved) return;
+  let info; try{ info=JSON.parse(saved); }catch(e){ return; }
+  try{
+    const rows=await sbGet('shogi_rooms?code=eq.'+info.code+'&select=*'); const row=rows[0];
+    if(!row||row.status!=='playing'||Date.now()>Date.parse(row.expires_at)){ lsSet('nari_room',null); return; }
+    const mine = info.side===0? row.host_pid===myPid : row.guest_pid===myPid;
+    if(!mine){ lsSet('nari_room',null); return; }
+    const btn=document.getElementById('resumeBtn'); btn.style.display='';
+    btn.onclick=()=>{ roomCode=info.code; mySide=info.side; enterOnlineGame(row.state,row.clocks); };
+  }catch(e){}
+}
+document.getElementById('onlineBtn').addEventListener('click',()=>{
+  document.getElementById('titleOv').classList.remove('on');
+  document.getElementById('onlineOv').classList.add('on'); onlineMsg('');
+});
+document.getElementById('onlineBackBtn').addEventListener('click',()=>{
+  document.getElementById('onlineOv').classList.remove('on');
+  document.getElementById('titleOv').classList.add('on');
+});
+document.getElementById('roomCreateBtn').addEventListener('click',()=>{
+  const el=document.getElementById('createOpts'); el.style.display=el.style.display==='flex'?'none':'flex';
+});
+document.getElementById('createGoBtn').addEventListener('click',createRoom);
+document.getElementById('roomJoinBtn').addEventListener('click',()=>{
+  const el=document.getElementById('joinOpts'); el.style.display=el.style.display==='flex'?'none':'flex';
+});
+document.getElementById('joinGoBtn').addEventListener('click',()=>{
+  joinRoom(document.getElementById('codeInput').value, document.getElementById('joinPassInput').value.trim());
+});
+document.getElementById('roomListBtn').addEventListener('click',loadRoomList);
+document.getElementById('waitCancelBtn').addEventListener('click',async()=>{
+  if(roomCode){ try{ await sbSend('PATCH','shogi_rooms?code=eq.'+roomCode,{status:'done'}); }catch(e){} }
+  document.getElementById('waitOv').classList.remove('on'); exitOnline('');
+  document.getElementById('titleOv').classList.add('on');
+});
+document.getElementById('shareRoomBtn').addEventListener('click',async()=>{
+  const text='能力開花！成り将棋 オンライン対戦\n部屋コード：'+roomCode+'\nhttps://sa008ta.github.io/nari-shogi/';
+  try{ if(navigator.share){ await navigator.share({text}); return; } throw 0; }
+  catch(e){ try{ await navigator.clipboard.writeText(text); }catch(e2){} }
+});
+document.getElementById('surrenderBtn').addEventListener('click',surrender);
+checkResume();
 
 // ---- main loop ----
 const clock=new THREE.Clock();
