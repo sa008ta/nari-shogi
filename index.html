@@ -1350,9 +1350,11 @@ async function doMove(m,owner){
     // a king decided by the blast gets its headline before the result
     const kb=(fx.blast||[]).find(b=>b.piece.t==='OU'&&(b.removed||b.piece.owner!==b.wasOwner));
     if(kb){
+      // judge good/bad from the viewer's side (CPU mode: the human; 2P: the mover)
+      const viewer = gameMode==='cpu'? 0 : owner;
       let txt, bad;
-      if(kb.removed){ txt = kb.wasOwner!==owner? '王を吹っ飛ばした！' : '王が吹っ飛んだ…'; bad = kb.wasOwner===owner; }
-      else { txt='王が寝返った！'; bad = kb.piece.owner!==owner; if(bad) txt='王が寝返った…'; }
+      if(kb.removed){ bad = kb.wasOwner===viewer; txt = bad? '王が吹っ飛んだ…' : '王を吹っ飛ばした！'; }
+      else { bad = kb.piece.owner!==viewer; txt = bad? '王が寝返った…' : '王が寝返った！'; }
       showKingFx(txt,bad);
       await new Promise(r=>setTimeout(r,1500));
       if(gen!==gameGen) return;
