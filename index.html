@@ -384,8 +384,14 @@ function applyMove(st,m){
     // 成香 promotion blast
     if(m.promote && p.t==='KY') resolveBlast(st,m.to[0],m.to[1],fx);
   }
-  if(!kingPos(st,side)) st.winner=1-side;
-  else if(!kingPos(st,1-side)) st.winner=side;
+  // how the game was decided (for the result/share wording): a king lost to
+  // the blast is 'flip' (defected) or 'blast' (blown off-board), a beamed king
+  // counts as captured, anything else is a plain capture
+  const kingWhy=()=>{ const kb=fx.blast.find(b=>b.piece.t==='OU'&&(b.removed||b.piece.owner!==b.wasOwner));
+    if(kb) return kb.removed? 'blast' : 'flip';
+    return 'capture'; };
+  if(!kingPos(st,side)){ st.winner=1-side; st.endReason=kingWhy(); }
+  else if(!kingPos(st,1-side)){ st.winner=side; st.endReason=kingWhy(); }
   st.plies++; st.turn=1-side;
   return fx.captured;
 }
@@ -1409,13 +1415,19 @@ let lastResult={head:'',sub:'',text:''};
 function endGame(winner){
   gameOver=true; busy=true;
   const head = gameMode==='2p'? (winner===0? '1Pの勝ち！':'2Pの勝ち！') : (winner===0? '勝ち！':'負け…');
-  const sub = st.winner!==null? `${st.plies}手で王を取った` : `${st.plies}手・相手に合法手なし`;
+  const reason = st.endReason||'capture';
+  const sub = st.winner===null? `${st.plies}手・相手に合法手なし`
+    : reason==='flip'? `${st.plies}手で王が寝返った`
+    : reason==='blast'? `${st.plies}手で王が吹っ飛んだ`
+    : `${st.plies}手で王を取った`;
   document.getElementById('resultTxt').textContent = head;
   document.getElementById('resultSub').textContent = sub;
   const modeLabel = gameMode==='2p'? '2P戦' : ({easy:'優しい',normal:'普通',hard:'難しい'})[difficulty];
   const text = (gameMode==='2p'
-    ? `能力開花！成り将棋【2P戦】${st.plies}手で${winner===0?'1P':'2P'}の勝ち！`
-    : (winner===0? `能力開花！成り将棋【${modeLabel}】${st.plies}手で王を取って勝ち！` : `能力開花！成り将棋【${modeLabel}】${st.plies}手で王を取られた…`))
+    ? `能力開花！成り将棋【2P戦】${st.plies}手で${reason==='flip'?'王が寝返って':reason==='blast'?'王が吹っ飛んで':''}${winner===0?'1P':'2P'}の勝ち！`
+    : (winner===0
+      ? `能力開花！成り将棋【${modeLabel}】${st.plies}手で${reason==='flip'?'王が寝返って勝ち！':reason==='blast'?'王が吹っ飛んで勝ち！':'王を取って勝ち！'}`
+      : `能力開花！成り将棋【${modeLabel}】${st.plies}手で${reason==='flip'?'王が寝返って負け…':reason==='blast'?'王が吹っ飛んで負け…':'王を取られた…'}`))
     + `\nhttps://sa008ta.github.io/nari-shogi/\n#成り将棋 #ブラウザゲーム #インディーゲーム`;
   lastResult={head,sub,text,intent:'https://twitter.com/intent/tweet?text='+encodeURIComponent(text)};
   document.getElementById('resultOv').classList.add('on');
