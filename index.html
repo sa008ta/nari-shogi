@@ -543,13 +543,13 @@ const board=new THREE.Mesh(new THREE.BoxGeometry(5*CS+0.5,0.3,6*CS+0.5),
 board.position.y=-0.15; board.receiveShadow=true; scene.add(board);
 
 function tray(z){
-  const m=new THREE.Mesh(new THREE.BoxGeometry(5.4,0.22,1.15), new THREE.MeshStandardMaterial({color:0x8a5c2a,roughness:.85}));
+  const m=new THREE.Mesh(new THREE.BoxGeometry(7.4,0.22,1.15), new THREE.MeshStandardMaterial({color:0x8a5c2a,roughness:.85}));
   m.position.set(0,-0.1,z); m.receiveShadow=true; scene.add(m); return m;
 }
 tray(3.85); tray(-3.85);
 
 function sqPos(x,y){ return new THREE.Vector3((x-2)*CS, 0, (2.5-y)*CS); }
-function trayPos(owner,slot){ return new THREE.Vector3(-2.2+slot*0.62, 0.12, owner===0? 3.85 : -3.85); }
+function trayPos(owner,xWorld){ return new THREE.Vector3(xWorld, 0.12, owner===0? 3.85 : -3.85); }
 
 const pieceShape=(()=>{ const s=new THREE.Shape();
   s.moveTo(0,0.48); s.lineTo(0.30,0.20); s.lineTo(0.40,-0.46); s.lineTo(-0.40,-0.46); s.lineTo(-0.30,0.20); s.closePath(); return s; })();
@@ -856,7 +856,7 @@ function updateBlastPhys(dt){
       mesh.rotation.y=j.settleFrom+(j.settleTo-j.settleFrom)*e;
       mesh.rotation.x=j.pitchFrom*(1-e); mesh.rotation.z=j.rollFrom*(1-e);
       mesh.position.set(j.tp.x,0,j.tp.z);
-      if(u>=1){ mesh.rotation.set(0,j.targetRot,0); blastPhys.splice(i,1); j.res(); }
+      if(u>=1){ mesh.rotation.set(0,j.targetRot,0); blastPhys.splice(i,1); scene.remove(mesh); j.res(); }
     }
   }
 }
@@ -1233,6 +1233,12 @@ function showMarkers(moves){
 function rebuildPieces(exceptKey){
   for(const [k,m] of pieceMeshes){ if(k!==exceptKey){ scene.remove(m); } }
   const keep = exceptKey? pieceMeshes.get(exceptKey):null;
+  // sweep: animation ghosts (e.g. blast-flown meshes, which leave the map
+  // while flying) must never linger on a square next to the rebuilt mesh
+  const inMap=new Set(pieceMeshes.values()); if(keep) inMap.add(keep);
+  const stray=[];
+  scene.traverse(o=>{ if(o.userData&&o.userData.kind==='piece'&&!inMap.has(o)) stray.push(o); });
+  for(const o of stray) scene.remove(o);
   pieceMeshes=new Map();
   for(let y=0;y<6;y++) for(let x=0;x<5;x++){ const c=st.board[y][x]; if(!c) continue;
     if(keep && key(x,y)===exceptKey){ pieceMeshes.set(exceptKey,keep); continue; }
@@ -1244,12 +1250,19 @@ function rebuildPieces(exceptKey){
 }
 function rebuildStands(){
   for(const o of [0,1]){ for(const m of standMeshes[o]) scene.remove(m); standMeshes[o]=[];
-    let slot=0;
-    for(const t of TYPES){ const n=st.hands[o][t]||0;
+    // lay the hand pieces out centered with real gaps — never overlapping,
+    // so every stand piece stays fully visible and tappable
+    const groups=TYPES.filter(t=>(st.hands[o][t]||0)>0);
+    const nPieces=groups.reduce((a,t)=>a+(st.hands[o][t]||0),0);
+    if(!nPieces) continue;
+    const units=nPieces + (groups.length-1)*0.3;
+    const step=Math.min(0.74, 7.0/units);
+    let cursor=-(units-1)*step/2;
+    for(const t of groups){ const n=st.hands[o][t]||0;
       for(let i=0;i<n;i++){ const m=makePieceMesh(t,o,false); m.scale.multiplyScalar(0.8);
-        m.position.copy(trayPos(o,slot)); m.position.y=0.12+i*0.02;
-        m.userData={kind:'stand',type:t,owner:o}; scene.add(m); standMeshes[o].push(m); slot+=0.55; }
-      if(n) slot+=0.25;
+        m.position.copy(trayPos(o,cursor)); m.position.y=0.12;
+        m.userData={kind:'stand',type:t,owner:o}; scene.add(m); standMeshes[o].push(m); cursor+=step; }
+      cursor+=step*0.3;
     }
   }
   syncChips();
@@ -1301,7 +1314,7 @@ async function doMove(m,owner){
   if(m.drop){
     // spawn the board mesh at the tray, carry it in
     movingMesh=makePieceMesh(m.drop,owner,false);
-    fromPos=trayPos(owner,2); movingMesh.position.copy(fromPos); scene.add(movingMesh);
+    fromPos=trayPos(owner,0.8); movingMesh.position.copy(fromPos); scene.add(movingMesh);
   } else {
     fromPos=sqPos(m.from[0],m.from[1]);
     movingMesh=pieceMeshes.get(key(m.from[0],m.from[1]));
