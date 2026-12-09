@@ -4,15 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>能力開花！成り将棋</title>
-<meta name="description" content="5×6の小さな盤で戦う将棋。成ると駒が特殊能力を持つ。ビームと爆破で王を取れ。">
+<meta name="description" content="5×6の小さな盤で戦う将棋。成ると駒が特殊能力を持つ。ビームと爆風で王を取れ。">
 <meta property="og:title" content="能力開花！成り将棋">
-<meta property="og:description" content="成ると特殊能力。ビームと爆破の5×6将棋。">
+<meta property="og:description" content="成ると特殊能力。ビームと爆風の5×6将棋。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://sa008ta.github.io/nari-shogi/">
 <meta property="og:image" content="https://sa008ta.github.io/nari-shogi/cover.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="能力開花！成り将棋">
-<meta name="twitter:description" content="成ると特殊能力。ビームと爆破の5×6将棋。">
+<meta name="twitter:description" content="成ると特殊能力。ビームと爆風の5×6将棋。">
 <meta name="twitter:image" content="https://sa008ta.github.io/nari-shogi/cover.png">
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -94,8 +94,8 @@
     <tr><td class="k">と</td><td class="n">ビーム歩</td><td>動けない。8方向ビームで当たった駒を破壊＋穴</td></tr>
     <tr><td class="k">成香</td><td class="n">爆風香</td><td>金の動き。成った瞬間、周囲1マスを吹っ飛ばす</td></tr>
     <tr><td class="k">成桂</td><td class="n">全跳桂</td><td>全方向へ桂跳び</td></tr>
-    <tr><td class="k">成銀</td><td class="n">消し炭銀</td><td>金の動き。駒を取ると周囲1マスを爆破</td></tr>
-    <tr><td class="k">成金</td><td class="n">消し炭金</td><td>銀の動き。駒を取ると周囲1マスを爆破</td></tr>
+    <tr><td class="k">成銀</td><td class="n">爆風銀</td><td>金の動き。駒を取ると周囲1マスを吹っ飛ばす</td></tr>
+    <tr><td class="k">成金</td><td class="n">爆風金</td><td>銀の動き。駒を取ると周囲1マスを吹っ飛ばす</td></tr>
     <tr><td class="k">成角</td><td class="n">跳び角</td><td>斜めは駒を飛び越えられる（越えたら取れない）＋縦横1マス</td></tr>
     <tr><td class="k">成飛</td><td class="n">跳び飛</td><td>縦横は駒を飛び越えられる（越えたら取れない）＋斜め1マス</td></tr>
     <tr><td class="k">成王</td><td class="n">転移王</td><td>空きマスへ自由に移動。元のマスは穴になる</td></tr>
@@ -157,8 +157,8 @@ const ABILITY = {
   FU:['ビーム歩','動けない。8方向にビームを撃ち、最初に当たった駒を破壊して穴を開ける'],
   KY:['爆風香','金の動き。成った瞬間、周囲1マスの駒（王以外）を吹っ飛ばす'],
   KEI:['全跳桂','全方向へ桂跳びできる'],
-  GIN:['消し炭銀','金の動き。駒を取ると周囲1マスを爆破して消し炭にする'],
-  KIN:['消し炭金','銀の動き。駒を取ると周囲1マスを爆破して消し炭にする'],
+  GIN:['爆風銀','金の動き。駒を取ると周囲1マスを吹っ飛ばす'],
+  KIN:['爆風金','銀の動き。駒を取ると周囲1マスを吹っ飛ばす'],
   KAKU:['跳び角','縦横1マス＋斜めは駒を飛び越えて進める（飛び越えた先では取れない）'],
   HI:['跳び飛','斜め1マス＋縦横は駒を飛び越えて進める（飛び越えた先では取れない）'],
   OU:['転移王','空きマスへ自由に移動できる。元のマスは穴になる'],
@@ -369,12 +369,10 @@ function applyMove(st,m){
     if(m.promote) p.pr=true;
     st.board[m.to[1]][m.to[0]]=p;
     if(p.t==='OU' && wasPr){ addHole(m.from[0],m.from[1]); fx.teleport=!!m.teleport; } // 成王 leaves a hole behind
-    // 成銀/成金 capture explosion: neighbors of the destination are charred away
+    // 成銀/成金 capture blast: neighbors of the destination are blown away
+    // (same rules as the 成香 promotion blast — kings never blow)
     if(wasPr && (p.t==='GIN'||p.t==='KIN') && destHad){
-      for(const [dx,dy] of OU_STEPS){
-        const nx=m.to[0]+dx, ny=m.to[1]+dy; if(!inB(nx,ny)) continue;
-        destroy(nx,ny,fx.charred);
-      }
+      resolveBlast(st,m.to[0],m.to[1],fx);
     }
     // 成香 promotion blast
     if(m.promote && p.t==='KY') resolveBlast(st,m.to[0],m.to[1],fx);
@@ -1334,7 +1332,6 @@ async function doMove(m,owner){
     }, wasCapture? 1:0);
     // promoted king's normal move also leaves a hole at its origin
     if(!m.drop && fx.newHoles.some(h=>h[0]===m.from[0]&&h[1]===m.from[1])) breakCell(m.from[0],m.from[1]);
-    if(fx.charred && fx.charred.length) await animateChar(fx,toPos);
     if(fx.blast && fx.blast.length) await animateBlast(fx);
   }
   if(gen!==gameGen) return; // game was reset mid-animation: abandon this move
