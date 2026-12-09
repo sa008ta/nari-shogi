@@ -32,6 +32,10 @@
   #oute.enemy { background:linear-gradient(90deg, rgba(20,40,90,0), rgba(24,54,120,.93) 30%, rgba(12,28,66,.96)); text-shadow:0 3px 0 rgba(0,0,0,.4), 0 0 22px rgba(90,150,255,.6); }
   #oute.show { animation:outeBlow 1.7s cubic-bezier(.16,.84,.3,1) forwards; }
   @keyframes outeBlow { 0% { transform:translateX(115%); opacity:0; } 10% { opacity:1; } 16% { transform:translateX(-4%); opacity:1; } 22% { transform:translateX(0); } 78% { transform:translateX(0); opacity:1; } 100% { transform:translateX(115%); opacity:0; } }
+  #kingFx { position:fixed; left:0; right:0; top:36%; z-index:12; pointer-events:none; text-align:center; font-family:"Hiragino Mincho ProN","Yu Mincho",serif; font-size:44px; font-weight:900; letter-spacing:.04em; color:#ffd94a; text-shadow:0 3px 0 rgba(0,0,0,.45), 0 0 30px rgba(255,150,30,.75), 0 0 6px rgba(0,0,0,.6); opacity:0; white-space:nowrap; }
+  #kingFx.bad { color:#7db4ff; text-shadow:0 3px 0 rgba(0,0,0,.45), 0 0 30px rgba(70,130,255,.8), 0 0 6px rgba(0,0,0,.6); }
+  #kingFx.show { animation:kingFxIn 1.5s cubic-bezier(.16,.84,.3,1) forwards; }
+  @keyframes kingFxIn { 0% { transform:scale(2.6); opacity:0; } 12% { transform:scale(.94); opacity:1; } 20% { transform:scale(1.04); } 26% { transform:scale(1); } 78% { transform:scale(1); opacity:1; } 100% { transform:scale(1.02); opacity:0; } }
   #ability:empty { display:none; }
   .handbar { position:fixed; left:0; right:0; z-index:6; display:flex; gap:6px; justify-content:center; align-items:center; min-height:40px; padding:2px 8px; }
   #handCpu { top:calc(44px + env(safe-area-inset-top)); pointer-events:none; }
@@ -104,6 +108,7 @@
 <div class="handbar" id="handCpu"><span class="handlabel" id="cpuHandLabel">相手の持ち駒</span><span id="cpuChips"></span></div>
 <div id="ability"></div>
 <div id="oute">王手！</div>
+<div id="kingFx"></div>
 <div class="handbar" id="handPlayer"><span class="handlabel" id="playerHandLabel">持ち駒</span><span id="playerChips"></span></div>
 <div class="sidetag" id="tag2p" style="display:none">2P</div>
 <div class="sidetag" id="tag1p" style="display:none">1P</div>
@@ -304,8 +309,10 @@ function genAllMoves(st,side){
   moves = expandPromo(st,moves);
   return moves.concat(dropMoves(st,side));
 }
-// 成香 blast: pieces on the 8 neighbors of (cx,cy) (kings excluded) are knocked
+// Blast: pieces on the 8 neighbors of (cx,cy) — kings included — are knocked
 // away. Outcomes are decided here in the logic; the view animates to match.
+// A king blown off-board or flipped to the opponent is lost (winner check in
+// applyMove reads the board by owner, so both cases end the game).
 // Each blown piece: random displacement (-2..2, not 0,0); off-board = removed
 // from the game; otherwise placed on the nearest empty non-hole square within
 // Chebyshev radius 3 of the landing point, with a 50% owner flip. pr preserved.
@@ -314,7 +321,7 @@ function resolveBlast(st,cx,cy,fx){
   for(const [dx,dy] of OU_STEPS){
     const nx=cx+dx, ny=cy+dy; if(!inB(nx,ny)) continue;
     const c=st.board[ny][nx];
-    if(c && c.t!=='OU') blown.push({x:nx,y:ny,piece:c});
+    if(c) blown.push({x:nx,y:ny,piece:c});
   }
   for(const b of blown) st.board[b.y][b.x]=null; // all vacated before placement
   for(const b of blown){
@@ -334,9 +341,9 @@ function resolveBlast(st,cx,cy,fx){
     if(placed){
       const np={t:b.piece.t, owner: Math.random()<0.5 ? 1-b.piece.owner : b.piece.owner, pr:b.piece.pr};
       st.board[placed[1]][placed[0]]=np;
-      fx.blast.push({from:[b.x,b.y], to:placed, removed:false, piece:np});
+      fx.blast.push({from:[b.x,b.y], to:placed, removed:false, piece:np, wasOwner:b.piece.owner});
     } else {
-      fx.blast.push({from:[b.x,b.y], to:null, removed:true, piece:{t:b.piece.t,owner:b.piece.owner,pr:b.piece.pr}});
+      fx.blast.push({from:[b.x,b.y], to:null, removed:true, piece:{t:b.piece.t,owner:b.piece.owner,pr:b.piece.pr}, wasOwner:b.piece.owner});
     }
   }
 }
@@ -370,7 +377,7 @@ function applyMove(st,m){
     st.board[m.to[1]][m.to[0]]=p;
     if(p.t==='OU' && wasPr){ addHole(m.from[0],m.from[1]); fx.teleport=!!m.teleport; } // 成王 leaves a hole behind
     // 成銀/成金 capture blast: neighbors of the destination are blown away
-    // (same rules as the 成香 promotion blast — kings never blow)
+    // (same rules as the 成香 promotion blast — kings blow too)
     if(wasPr && (p.t==='GIN'||p.t==='KIN') && destHad){
       resolveBlast(st,m.to[0],m.to[1],fx);
     }
@@ -1339,7 +1346,19 @@ async function doMove(m,owner){
   if(movingMesh){ scene.remove(movingMesh); }
   rebuildPieces(null);
   updateHUD();
-  if(st.winner!==null){ endGame(st.winner); return; }
+  if(st.winner!==null){
+    // a king decided by the blast gets its headline before the result
+    const kb=(fx.blast||[]).find(b=>b.piece.t==='OU'&&(b.removed||b.piece.owner!==b.wasOwner));
+    if(kb){
+      let txt, bad;
+      if(kb.removed){ txt = kb.wasOwner!==owner? '王を吹っ飛ばした！' : '王が吹っ飛んだ…'; bad = kb.wasOwner===owner; }
+      else { txt='王が寝返った！'; bad = kb.piece.owner!==owner; if(bad) txt='王が寝返った…'; }
+      showKingFx(txt,bad);
+      await new Promise(r=>setTimeout(r,1500));
+      if(gen!==gameGen) return;
+    }
+    endGame(st.winner); return;
+  }
   if(genAllMoves(st,st.turn).length===0){ endGame(1-st.turn); return; } // safety valve: no legal moves = loss
   if(kingThreatened(st,st.turn)) showOute(st.turn);
   busy=false;
@@ -1353,6 +1372,16 @@ async function cpuTurn(){
   const m=cpuChoose(st,1);
   if(!m){ endGame(0); return; }
   await doMove(m,1);
+}
+function showKingFx(txt,bad){
+  const el=document.getElementById('kingFx');
+  el.textContent=txt;
+  el.classList.toggle('bad',!!bad);
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  try{ if(AC){ const t=AC.currentTime, o=AC.createOscillator(), g=AC.createGain();
+    o.type='square'; o.frequency.setValueAtTime(90,t); o.frequency.exponentialRampToValueAtTime(38,t+0.28);
+    g.gain.setValueAtTime(0.22,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.34);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t+0.36); } }catch(e){}
 }
 function showOute(threatened){
   const el=document.getElementById('oute');
