@@ -50,7 +50,6 @@
   #tag2p { top:112px; }
   #tag1p { bottom:118px; }
   .overlay { position:fixed; inset:0; z-index:10; display:none; flex-direction:column; align-items:center; justify-content:center; gap:18px; background:rgba(15,8,3,.72); color:#fff; text-align:center; padding:20px; }
-  #joinOpts { display:none; flex-direction:column; align-items:center; gap:12px; }
   #clockBar { position:fixed; top:calc(88px + env(safe-area-inset-top)); left:0; right:0; z-index:6; display:flex; justify-content:center; gap:14px; pointer-events:none; font-size:13px; font-weight:800; color:#fff; }
   #clockBar span { background:rgba(20,12,6,.8); border-radius:999px; padding:4px 12px; }
   #clockBar span.low { background:rgba(160,22,6,.9); }
@@ -137,14 +136,18 @@
 
 <div class="overlay" id="onlineOv">
   <div class="sub" style="font-size:22px;font-weight:900">オンライン対戦</div>
-  <button class="bigbtn sub2" id="roomJoinBtn">コードで入る</button>
-  <div id="joinOpts" style="display:none">
-    <input id="codeInput" type="text" placeholder="部屋コード" maxlength="6" style="font-size:16px;padding:10px;border-radius:10px;border:1px solid #8a6a3a;background:#2a1c0e;color:#fff;text-align:center;text-transform:uppercase">
-    <button class="bigbtn" id="joinGoBtn">入る</button>
-  </div>
   <button class="bigbtn" id="roomCreateBtn">部屋を作る</button>
+  <button class="bigbtn sub2" id="roomJoinBtn">コードで入る</button>
   <div class="sub" id="onlineMsg"></div>
   <button class="diff" id="onlineBackBtn">戻る</button>
+</div>
+
+<div class="overlay" id="joinOv">
+  <div class="sub" style="font-size:22px;font-weight:900">コードで入る</div>
+  <input id="codeInput" type="text" placeholder="部屋コード" maxlength="6" style="font-size:16px;padding:10px;border-radius:10px;border:1px solid #8a6a3a;background:#2a1c0e;color:#fff;text-align:center;text-transform:uppercase">
+  <button class="bigbtn" id="joinGoBtn">入る</button>
+  <div class="sub" id="joinMsg"></div>
+  <button class="diff" id="joinBackBtn">戻る</button>
 </div>
 
 <div class="overlay" id="waitOv">
@@ -1686,6 +1689,7 @@ function startFurigoma(){
   },1900);
   setTimeout(()=>{
     if(gen!==gameGen) return;
+    st.turn = playerSente? 0 : 1; // furigoma decides who actually moves first (2P broke without this: 2P could win sente yet 1P moved)
     ov.classList.remove('on'); busy=false; updateHUD();
     if(!playerSente&&gameMode==='cpu') cpuTurn();
   },2900);
@@ -1707,7 +1711,7 @@ let pollTimer=null, clockTimer=null, waitTimer=null, claiming=false;
 async function sbGet(path){ const r=await fetch(SBASE+'/rest/v1/'+path,{headers:SH}); if(!r.ok) throw new Error('get '+r.status); return r.json(); }
 async function sbSend(method,path,body,extra){ const r=await fetch(SBASE+'/rest/v1/'+path,{method,headers:{...SH,Prefer:'return=representation',...(extra||{})},body:body?JSON.stringify(body):undefined}); if(!r.ok) throw new Error(method+' '+r.status); return r.json(); }
 function stopOnlineLoops(){ for(const t of [pollTimer,clockTimer,waitTimer]) if(t) clearInterval(t); pollTimer=clockTimer=waitTimer=null; }
-function onlineMsg(t){ document.getElementById('onlineMsg').textContent=t||''; }
+function onlineMsg(t){ document.getElementById('onlineMsg').textContent=t||''; const j=document.getElementById('joinMsg'); if(j) j.textContent=t||''; }
 function exitOnline(msg){
   stopOnlineLoops(); lsSet('nari_room',null); roomCode=null;
   resetGame();
@@ -1721,7 +1725,7 @@ function enterOnlineGame(state,ck){
   document.getElementById('cpuHandLabel').textContent='相手の持ち駒';
   document.getElementById('playerHandLabel').textContent='持ち駒';
   document.getElementById('tag1p').style.display='none'; document.getElementById('tag2p').style.display='none';
-  for(const id of ['titleOv','onlineOv','waitOv','resultOv']) document.getElementById(id).classList.remove('on');
+  for(const id of ['titleOv','onlineOv','waitOv','resultOv','joinOv']) document.getElementById(id).classList.remove('on');
   document.getElementById('clockBar').style.display='flex';
   document.getElementById('surrenderBtn').style.display='block';
   clearMarkers(); rebuildPieces(null); updateHUD(); drawClocks();
@@ -1886,7 +1890,12 @@ document.getElementById('onlineBackBtn').addEventListener('click',()=>{
 });
 document.getElementById('roomCreateBtn').addEventListener('click',createRoom);
 document.getElementById('roomJoinBtn').addEventListener('click',()=>{
-  const el=document.getElementById('joinOpts'); el.style.display=el.style.display==='flex'?'none':'flex';
+  document.getElementById('onlineOv').classList.remove('on');
+  document.getElementById('joinOv').classList.add('on'); onlineMsg('');
+});
+document.getElementById('joinBackBtn').addEventListener('click',()=>{
+  document.getElementById('joinOv').classList.remove('on');
+  document.getElementById('onlineOv').classList.add('on'); onlineMsg('');
 });
 document.getElementById('joinGoBtn').addEventListener('click',()=>{
   joinRoom(document.getElementById('codeInput').value);
